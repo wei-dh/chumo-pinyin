@@ -11,7 +11,9 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
 if (!(Test-Path -LiteralPath $compiler)) { throw '请启用 Windows 的 .NET Framework 4.x。' }
 
 if ($Preview -or $CheckWindow) {
-    $runName = 'preview'
+    $version = (Get-Content -LiteralPath (Join-Path $ProjectRoot 'VERSION') -Raw).Trim()
+    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'VERSION 版本号格式错误。' }
+    $runName = "preview-$version"
     $entry = 'tools\Preview.cs'
     $target = '/target:winexe'
     if ($CheckWindow) {
@@ -28,6 +30,18 @@ $userDir = Join-Path $runDir 'profile'
 $shared = Join-Path $WeaselDir 'data'
 $exe = Join-Path $runDir 'Chumo.exe'
 Copy-ChumoFiles $userDir
+if ($Preview -and !$CheckWindow) {
+    # 各版引擎缓存互相隔离，私人短语沿用最初的试打目录，避免覆盖旧版本。
+    $sourceDir = Join-Path $ProjectRoot '.local\preview\profile'
+    $sourceFile = Join-Path $sourceDir 'chumo_private.txt'
+    $trialFile = Join-Path $userDir 'chumo_private.txt'
+    if (Test-Path -LiteralPath $sourceFile -PathType Leaf) {
+        [IO.File]::Copy($sourceFile, $trialFile, $true)
+    } else {
+        [IO.Directory]::CreateDirectory($sourceDir) | Out-Null
+        [IO.File]::Copy($trialFile, $sourceFile)
+    }
+}
 [IO.File]::WriteAllLines((Join-Path $userDir 'default.custom.yaml'), [string[]]@(
     'patch:', '  schema_list:', '    - schema: chumo_pinyin'
 ), $Utf8)
@@ -36,6 +50,9 @@ if ($Preview -or $CheckWindow) {
         'patch:', '  translator/enable_user_dict: false'
     ), $Utf8)
 } else {
+    [IO.File]::WriteAllLines((Join-Path $userDir 'chumo_pinyin.custom.yaml'), [string[]]@(
+        'patch:', '  "chumo_next/版本管理": "自定联想"'
+    ), $Utf8)
     [IO.File]::WriteAllText((Join-Path $userDir 'chumo_private.txt'), "初墨私有测试`tvcs`t100`n", $Utf8)
 }
 

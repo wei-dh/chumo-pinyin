@@ -44,6 +44,8 @@ internal sealed class Engine : IDisposable
     [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeJoinMaintenanceThread();
     [DllImport("rime.dll", CallingConvention=C)] private static extern UIntPtr RimeCreateSession();
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeSelectSchema(UIntPtr id, string name);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeGetOption(UIntPtr id, string option);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeSetOption(UIntPtr id, string option, int value);
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeProcessKey(UIntPtr id, int code, int mask);
     [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeClearComposition(UIntPtr id);
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeGetContext(UIntPtr id, ref Context c);
@@ -97,9 +99,17 @@ internal sealed class Engine : IDisposable
         catch { Dispose(); throw; }
     }
 
+    public bool PredictionEnabled
+    {
+        get { return RimeGetOption(session, "chumo_prediction") != 0; }
+        set { RimeSetOption(session, "chumo_prediction", value ? 1 : 0); }
+    }
+
+    public bool Handled { get; private set; }
+
     public string Key(int code)
     {
-        RimeProcessKey(session, code, 0);
+        Handled = RimeProcessKey(session, code, 0) != 0;
         var commit = new Commit { size = Marshal.SizeOf(typeof(Commit)) - 4 };
         if (RimeGetCommit(session, ref commit) == 0) return "";
         try { return Read(commit.text); }

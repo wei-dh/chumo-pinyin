@@ -19,6 +19,19 @@ for ($i = $start + 1; $i -lt $dict.Length; $i++) {
 if (!$entries.Count) { throw '扩展词表为空。' }
 Write-Host "词表检查通过，共 $($entries.Count) 条公开词条。"
 
+$pairs = [IO.File]::ReadAllText((Join-Path $ProjectRoot 'src\lua\chumo_phrases.lua'))
+if ($pairs -notmatch '(?s)local data = \[\[(.*?)\]\]') { throw '缺少常用联想表。' }
+$contexts = @{}
+foreach ($line in ($Matches[1].Trim() -split '\r?\n')) {
+    $terms = $line.Trim() -split '\s+'
+    if ($terms.Count -lt 2 -or $terms.Count -gt 6 -or $terms[0].Length -gt 6 -or
+        $contexts.ContainsKey($terms[0]) -or ($terms | Sort-Object -Unique).Count -ne $terms.Count) {
+        throw "联想表含重复、超长或无效条目 $line"
+    }
+    $contexts[$terms[0]] = $true
+}
+Write-Host "联想检查通过，共 $($contexts.Count) 组常用搭配。"
+
 $profilePath = Join-Path $ProjectRoot ('.local\install-' + [guid]::NewGuid().ToString('N') + '\含 空格')
 $install = Join-Path $ProjectRoot 'tools\Install.ps1'
 & $install -DataDir $profilePath

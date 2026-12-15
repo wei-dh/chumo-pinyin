@@ -4,6 +4,9 @@ $Payload = @(
     'chumo_pinyin.schema.yaml'
     'chumo_pinyin.dict.yaml'
     'lua\chumo_quick.lua'
+    'lua\chumo_predict.lua'
+    'lua\chumo_model.lua'
+    'lua\chumo_phrases.lua'
 )
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 

@@ -2,9 +2,9 @@
 
 [![Windows 测试](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml) · [下载最新版本](https://github.com/wei-dh/chumo-pinyin/releases/latest) · [更新日志](CHANGELOG.md)
 
-初墨是为 Windows 设计的简体中文全拼方案。它用 [Rime 小狼毫](https://github.com/rime/weasel) 接入系统，沿用朙月拼音的基础词库和拼写规则。你可以改公开词表、添加私人短语，或用几个字母输入当前日期和常用回复。
+初墨是基于 [Rime 小狼毫](https://github.com/rime/weasel) 的 Windows 简体中文全拼方案，沿用朙月拼音的基础词库和拼写规则。选完一个词，候选栏会接着推荐下一个词。也支持私人短语、日期时间和常用回复。
 
-![初墨试打窗口，输入 chumopinyin 后首选为初墨拼音](docs/preview.png)
+![初墨试打窗口，选中「你好」后出现「呀、吗、世界、啊、朋友」](docs/preview.png)
 
 ## 第一次使用
 
@@ -15,6 +15,31 @@
 5. 打开记事本，按 `Win + 空格` 切换到小狼毫，按 `F4` 选择「初墨拼音」。输入 `chumopinyin`，空格上屏「初墨拼音」。
 
 试打窗口用于体验候选与选词。日常打字使用小狼毫的系统候选窗，外观随系统及小狼毫配置而变。发布包仅含本项目的方案、工具源码与说明，依赖 Windows PowerShell 5.1 和 .NET Framework 4.x。无需 Python 或 Node.js。
+
+## 下一词联想
+
+输入 `nihao`，按空格选「你好」，再按 `3` 选「世界」，结果是「你好世界」。只会追加选中的词。试试下面两个例子，连续按空格就能选到每一步的首选。
+
+| 输入拼音 | 第一词 | 接着选 | 再接着选 |
+| --- | --- | --- | --- |
+| `wo` | 我 | 想 → 去 | 吃饭 |
+| `jintian` | 今天 | 天气 | 真好 |
+
+- **选联想词**　按空格选首项、按数字 `1` 至 `5` 选对应词，或点击候选。没有合适搭配时，候选栏自动收起。
+- **继续输入**　直接打拼音或标点即可。按 `Esc` 或退格只收起当前联想，已输入的字会保留。需要删除上一字时再按一次退格。
+- **开关**　默认开启。在试打窗口点右上角开关。在系统小狼毫中按 `F4` 打开方案选单，展开选项即可切换联想。两处的状态互相独立。
+
+联想在本机完成。它优先匹配[常用搭配](src/lua/chumo_phrases.lua)，再从小狼毫自带的 `essay.txt` 中按词频补充。连续选择时参考最多六个汉字。联想模块不会读取聊天记录、上传输入内容或另存输入历史。遇到生僻搭配可能没有候选。
+
+### 自定义联想顺序
+
+在小狼毫用户文件夹中编辑 `chumo_pinyin.custom.yaml`，保存为 UTF-8，然后重新部署。已有 `patch` 时把下面缩进的两行合并进去。每行最多写五个词，使用空格分隔。自定义项排在词表匹配结果之前。
+
+```yaml
+patch:
+  "chumo_next/你好": "朋友 世界 呀"
+  "chumo_next/下班": "一起吃饭 回家了 明天见"
+```
 
 ## 键盘和快捷词
 
@@ -52,8 +77,8 @@
 
 - 升级时解压新版本，再运行 `install.cmd`。有变化的同名方案文件会先备份到用户目录的 `chumo-backups`。脚本保留个人短语和已有的自定义设置，由小狼毫的设置界面管理启用的方案。
 - 若 Windows 阻止下载的脚本，确认下载来源与 SHA-256 后，可在 ZIP 属性里解除锁定再解压。也可以直接手动安装。
-- 手动安装时，将 `src` 下的 `chumo_pinyin.schema.yaml`、`chumo_pinyin.dict.yaml` 复制到用户目录，将 `src\lua\chumo_quick.lua` 复制到用户目录的 `lua` 子目录。打开小狼毫设置，勾选初墨并重新部署。手动安装可自行创建 `chumo_private.txt`。
-- 移除时，先在小狼毫设置取消勾选初墨，保留至少一个其他方案，再移走上述三个文件并重新部署。保留 `chumo_private.txt` 和 `chumo_pinyin.userdb` 可以留住个人数据。
+- 手动安装时，将 `src` 下的 `chumo_pinyin.schema.yaml`、`chumo_pinyin.dict.yaml` 复制到用户目录，将 `src\lua` 下的四个 `chumo_*.lua` 文件复制到用户目录的 `lua` 子目录。打开小狼毫设置，勾选初墨并重新部署。手动安装可自行创建 `chumo_private.txt`。
+- 移除时，先在小狼毫设置取消勾选初墨，保留至少一个其他方案，再移走上述六个文件并重新部署。保留 `chumo_private.txt`、`chumo_pinyin.custom.yaml` 和 `chumo_pinyin.userdb` 可以留住个人数据。
 
 ## 开发和版本管理
 

@@ -5,16 +5,22 @@ __include: luna_pinyin_simp.schema:/
 schema:
   schema_id: chumo_pinyin
   name: 初墨拼音
-  version: "0.1.0"
+  version: "0.2.0"
   author: [ 初墨拼音项目 ]
   description: |
-    简体中文全拼。输入 vhelp 查看日期、时间和常用短语指令。
+    简体中文全拼，支持上屏联想。输入 vhelp 查看日期、时间和常用短语指令。
 
 menu:
   page_size: 5
 
+switches/+:
+  - name: chumo_prediction
+    reset: 1
+    states: [ 关闭联想, 开启联想 ]
+
 engine:
   translators:
+    - lua_translator@*chumo_predict*translator
     - punct_translator
     - table_translator@chumo_private
     - lua_translator@*chumo_quick
@@ -51,4 +57,5 @@ style:
     corner_radius: 9
 
 __patch:
+  - "engine/processors/@before 0": lua_processor@*chumo_predict*processor
   - chumo_pinyin.custom:/patch?
