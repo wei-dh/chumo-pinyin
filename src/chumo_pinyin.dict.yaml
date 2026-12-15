@@ -1,0 +1,51 @@
+# 初墨公开扩展词表。每行依次为词条、分音节拼音、权重，使用 Tab 分隔。
+# 私人内容放到小狼毫用户目录下的 chumo_private.txt。
+---
+name: chumo_pinyin
+version: "0.1.0"
+sort: by_weight
+use_preset_vocabulary: true
+import_tables:
+  - luna_pinyin
+...
+
+初墨拼音	chu mo pin yin	10000
+初墨输入法	chu mo shu ru fa	10000
+你好世界	ni hao shi jie	600
+中文全拼	zhong wen quan pin	500
+全拼输入法	quan pin shu ru fa	500
+自定义词库	zi ding yi ci ku	500
+个人词库	ge ren ci ku	500
+候选词	hou xuan ci	500
+候选栏	hou xuan lan	500
+中英文切换	zhong ying wen qie huan	500
+快捷短语	kuai jie duan yu	500
+重新部署	chong xin bu shu	500
+小狼毫	xiao lang hao	500
+版本管理	ban ben guan li	500
+版本控制	ban ben kong zhi	500
+开源项目	kai yuan xiang mu	500
+代码仓库	dai ma cang ku	500
+提交记录	ti jiao ji lu	500
+合并请求	he bing qing qiu	500
+自动化测试	zi dong hua ce shi	500
+持续集成	chi xu ji cheng	500
+更新日志	geng xin ri zhi	500
+开发环境	kai fa huan jing	500
+本地运行	ben di yun xing	500
+人工智能	ren gong zhi neng	500
+大语言模型	da yu yan mo xing	500
+生成式人工智能	sheng cheng shi ren gong zhi neng	500
+提示词	ti shi ci	500
+深度学习	shen du xue xi	500
+机器学习	ji qi xue xi	500
+工作流	gong zuo liu	500
+截图	jie tu	500
+稍等一下	shao deng yi xia	400
+收到谢谢	shou dao xie xie	400
+辛苦了	xin ku le	400
+没问题	mei wen ti	400
+稍后回复	shao hou hui fu	400
+明天见	ming tian jian	400
+周末愉快	zhou mo yu kuai	400
+一路顺风	yi lu shun feng	400

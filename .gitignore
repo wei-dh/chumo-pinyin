@@ -1,0 +1,31 @@
+# Developer tools and generated packages
+/.local/
+/dist/
+/build/
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Private Rime data must never be published
+*.custom.yaml
+*.userdb*
+*.userdb*/
+*.userdb.txt
+*.user.yaml
+user.yaml
+installation.yaml
+sync/
+*.bak
+*.log
+*.bin
+chumo_private*
+custom_phrase*.txt
+*.local.*
+*.env
+.env.*
+*.key
+*.pem

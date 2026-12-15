@@ -1,0 +1,64 @@
+name: Windows
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Test Weasel and build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Extract verified Weasel files without installing
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/rime/weasel/releases/download/0.17.4/weasel-0.17.4.0-installer.exe'
+          $sha = 'cf509534a8f5f8af9c98ed7cbb8f135439f145a8cbe7e50ede42bb5b5ab45c29'
+          $archive = Join-Path $env:RUNNER_TEMP 'weasel.exe'
+          Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 3
+          if ((Get-FileHash -LiteralPath $archive).Hash -ne $sha) { throw 'Weasel SHA-256 mismatch' }
+          7z x -y '-o.local\weasel' $archive 'rime.dll' 'data\*'
+          if ($LASTEXITCODE) { throw 'Cannot extract Weasel' }
+      - name: Test dictionary, upgrades, Rime and preview
+        shell: powershell
+        run: .\tests\Test.ps1
+      - name: Build Windows package
+        shell: powershell
+        run: .\tools\Build.ps1
+
+  release:
+    name: Publish tagged version
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check tag and package
+        shell: powershell
+        run: .\tools\Build.ps1 -Tag $env:GITHUB_REF_NAME
+      - name: Publish ZIP and SHA-256
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $zip = "dist/chumo-pinyin-$tag.zip"
+          $changes = Get-Content CHANGELOG.md -Raw -Encoding utf8
+          $notes = ($changes -split '(?m)^## ')[1].Trim()
+          gh release create $tag $zip "$zip.sha256" --verify-tag --title "初墨拼音 $tag" --notes $notes
+          if ($LASTEXITCODE) { throw 'Release failed' }

@@ -1,0 +1,54 @@
+# 初墨拼音 · 小狼毫 0.17.4
+# 复用随小狼毫安装的拼音规则、简繁转换、标点和笔画反查。
+__include: luna_pinyin_simp.schema:/
+
+schema:
+  schema_id: chumo_pinyin
+  name: 初墨拼音
+  version: "0.1.0"
+  author: [ 初墨拼音项目 ]
+  description: |
+    简体中文全拼。输入 vhelp 查看日期、时间和常用短语指令。
+
+menu:
+  page_size: 5
+
+engine:
+  translators:
+    - punct_translator
+    - table_translator@chumo_private
+    - lua_translator@*chumo_quick
+    - reverse_lookup_translator
+    - script_translator
+
+translator:
+  dictionary: chumo_pinyin
+  prism: chumo_pinyin
+  user_dict: chumo_pinyin
+  enable_user_dict: true
+  enable_sentence: true
+  enable_completion: true
+
+# 仅在完整匹配时显示个人短语，不抢占普通拼音的前缀。
+chumo_private:
+  dictionary: ""
+  user_dict: chumo_private
+  db_class: stabledb
+  enable_completion: false
+  enable_sentence: false
+  initial_quality: 10
+
+style:
+  horizontal: true
+  inline_preedit: true
+  label_format: "%s."
+  layout:
+    candidate_spacing: 14
+    hilite_padding: 5
+    margin_x: 12
+    margin_y: 10
+    round_corner: 6
+    corner_radius: 9
+
+__patch:
+  - chumo_pinyin.custom:/patch?

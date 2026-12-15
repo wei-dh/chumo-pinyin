@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+// Preview and tests use the same x86 rime.dll as Weasel 0.17.4.
+// Only the active preview receives keys. No Windows input hooks are installed.
+internal sealed class Engine : IDisposable
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Traits
+    {
+        public int size;
+        public IntPtr shared, user, name, code, version, app, modules;
+        public int level;
+        public IntPtr log, prebuilt, staging;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Context
+    {
+        public int size;
+        // RimeComposition
+        public int length, cursor, start, end;
+        public IntPtr preedit;
+        // RimeMenu
+        public int pageSize, page, last, highlighted, count;
+        public IntPtr candidates, keys;
+        public IntPtr preview, labels;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Commit
+    {
+        public int size;
+        public IntPtr text;
+    }
+
+    private const CallingConvention C = CallingConvention.Cdecl;
+    [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeSetup(ref Traits t);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeInitialize(IntPtr t);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeStartMaintenance(int full);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeJoinMaintenanceThread();
+    [DllImport("rime.dll", CallingConvention=C)] private static extern UIntPtr RimeCreateSession();
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeSelectSchema(UIntPtr id, string name);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeProcessKey(UIntPtr id, int code, int mask);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeClearComposition(UIntPtr id);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeGetContext(UIntPtr id, ref Context c);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeFreeContext(ref Context c);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeGetCommit(UIntPtr id, ref Commit c);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeFreeCommit(ref Commit c);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeDestroySession(UIntPtr id);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeFinalize();
+
+    private readonly List<IntPtr> strings = new List<IntPtr>();
+    private UIntPtr session;
+    private bool initialized;
+
+    private IntPtr Utf8(string s)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(s + "\0");
+        IntPtr ptr = Marshal.AllocHGlobal(bytes.Length);
+        strings.Add(ptr);
+        Marshal.Copy(bytes, 0, ptr, bytes.Length);
+        return ptr;
+    }
+
+    private static string Read(IntPtr ptr)
+    {
+        if (ptr == IntPtr.Zero) return "";
+        int length = 0;
+        while (Marshal.ReadByte(ptr, length) != 0) ++length;
+        byte[] bytes = new byte[length];
+        Marshal.Copy(ptr, bytes, 0, length);
+        return Encoding.UTF8.GetString(bytes);
+    }
+
+    public Engine(string shared, string user)
+    {
+        try
+        {
+            var t = new Traits {
+                size = Marshal.SizeOf(typeof(Traits)) - 4,
+                shared = Utf8(Path.GetFullPath(shared)), user = Utf8(Path.GetFullPath(user)),
+                app = Utf8("rime.chumo"), log = Utf8(""), level = 2
+            };
+            RimeSetup(ref t);
+            RimeInitialize(IntPtr.Zero);
+            initialized = true;
+            RimeStartMaintenance(1);
+            RimeJoinMaintenanceThread();
+            session = RimeCreateSession();
+            if (session == UIntPtr.Zero || RimeSelectSchema(session, "chumo_pinyin") == 0)
+                throw new InvalidOperationException("无法加载初墨拼音，请检查小狼毫版本和词库。");
+        }
+        catch { Dispose(); throw; }
+    }
+
+    public string Key(int code)
+    {
+        RimeProcessKey(session, code, 0);
+        var commit = new Commit { size = Marshal.SizeOf(typeof(Commit)) - 4 };
+        if (RimeGetCommit(session, ref commit) == 0) return "";
+        try { return Read(commit.text); }
+        finally { RimeFreeCommit(ref commit); }
+    }
+
+    public void Clear() { RimeClearComposition(session); }
+
+    public string[] Candidates()
+    {
+        var ctx = new Context { size = Marshal.SizeOf(typeof(Context)) - 4 };
+        if (RimeGetContext(session, ref ctx) == 0) return new string[0];
+        try
+        {
+            var words = new string[ctx.count];
+            // Each RimeCandidate stores three pointers (text, comment, reserved).
+            for (int i = 0; i < words.Length; ++i)
+                words[i] = Read(Marshal.ReadIntPtr(ctx.candidates, i * 3 * IntPtr.Size));
+            return words;
+        }
+        finally { RimeFreeContext(ref ctx); }
+    }
+
+    public void Dispose()
+    {
+        if (session != UIntPtr.Zero) RimeDestroySession(session);
+        session = UIntPtr.Zero;
+        if (initialized) RimeFinalize();
+        initialized = false;
+        foreach (IntPtr p in strings) Marshal.FreeHGlobal(p);
+        strings.Clear();
+    }
+}
