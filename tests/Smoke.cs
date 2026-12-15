@@ -68,6 +68,36 @@ internal static class Smoke
               "local preference");
     }
 
+    static void Gear(Engine ime)
+    {
+        var menu = Type(ime, "nihao");
+        Check(menu.Length == 5, "5 selectable words");
+        string[] labels = ime.Candidates(true, true);
+        Console.WriteLine("Menu comments: " + string.Join(" | ", labels));
+        Check(labels.Length == 6 && labels[5] == "⚙" && ime.Candidates(true)[5] == "", "gear, no text");
+        Check(ime.Label(4) == "5" && ime.Label(5) == " ", "gear has no numeric label");
+        Check(ime.Click(5) == "" && ime.Handled, "gear does not commit");
+        Console.WriteLine("Settings: " + string.Join(" | ", ime.Candidates(true, true)));
+        Check(ime.Candidates(true, true).First() == "关闭联想", "settings open");
+        Check(ime.Click(4) == "" && ime.Candidates().SequenceEqual(menu), "return to spelling");
+        Check(ime.Click(0) == "你好", "mouse commit");
+        Check(ime.Candidates(true, true).Last() == "⚙", "gear in predictions");
+        Check(ime.Click(5) == "" && ime.Key(0xff1b) == "" && ime.Candidates().First() == "呀", "return to predictions");
+        Check(ime.Click(5) == "" && ime.Click(0) == "" && !ime.PredictionEnabled, "turn off in menu");
+        Check(!ime.Candidates(true).Any(), "no stale predictions");
+        Type(ime, "nihao");
+        Check(ime.Click(5) == "" && ime.Click(0) == "" && ime.PredictionEnabled, "turn on in menu");
+        Check(ime.Key(' ') == "你好" && ime.Key('3') == "世界", "preserve input after settings");
+        Type(ime, "vxq");
+        Check(ime.Key(',', 4) == "" && ime.Candidates(true, true).First() == "关闭联想", "Ctrl+, short page");
+        Check(ime.Key('5') == "" && ime.Candidates().Length == 2, "close options via keyboard");
+        Type(ime, "shi");
+        ime.Key('=');
+        Check(ime.Candidates().Length == 5 && ime.Candidates(true, true).Last() == "⚙", "gear after page down");
+        Check(ime.Click(5) == "" && ime.Candidates(true, true).Last() == "返回", "gear on second page");
+        Check(ime.Key(0xff1b) == "" && ime.Candidates().Any(), "restore spelling after paging");
+    }
+
     static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
@@ -97,6 +127,7 @@ internal static class Smoke
                 ime.Key(0xff1b);
                 Check(ime.Candidates().Length == 0, "escape");
                 Predictions(ime);
+                Gear(ime);
             }
             Console.WriteLine("Rime smoke tests passed.");
             return 0;

@@ -47,7 +47,7 @@ if ($Preview -and !$CheckWindow) {
 ), $Utf8)
 if ($Preview -or $CheckWindow) {
     [IO.File]::WriteAllLines((Join-Path $userDir 'chumo_pinyin.custom.yaml'), [string[]]@(
-        'patch:', '  translator/enable_user_dict: false'
+        'patch:', '  translator/enable_user_dict: false', '  menu/page_size: 5'
     ), $Utf8)
 } else {
     [IO.File]::WriteAllLines((Join-Path $userDir 'chumo_pinyin.custom.yaml'), [string[]]@(
@@ -58,7 +58,19 @@ if ($Preview -or $CheckWindow) {
 
 # 小狼毫 0.17.4 的 rime.dll 是 32 位，哪怕系统是 64 位也要编译为 x86。
 Copy-Item -LiteralPath (Join-Path $WeaselDir 'rime.dll') -Destination $runDir -Force
-& $compiler /nologo /codepage:65001 /platform:x86 $target "/out:$exe" (Join-Path $PSScriptRoot 'Engine.cs') (Join-Path $ProjectRoot $entry)
+$sources = @((Join-Path $PSScriptRoot 'Engine.cs'), (Join-Path $ProjectRoot $entry))
+if ($Preview -or $CheckWindow) {
+    $framework = Split-Path -Parent $compiler
+    $sources += (Join-Path $PSScriptRoot 'DesktopGlass.cs')
+    $sources += '/resource:' + (Join-Path $PSScriptRoot 'Bar.xaml') + ',Bar.xaml'
+    foreach ($dll in 'WPF\PresentationFramework', 'WPF\PresentationCore', 'WPF\WindowsBase', 'System.Xaml') {
+        $sources += '/reference:' + (Join-Path $framework "$dll.dll")
+    }
+    if ($CheckWindow) {
+        $sources += '/define:VERIFY', (Join-Path $ProjectRoot 'tests\Window.cs')
+    }
+}
+& $compiler /nologo /codepage:65001 /platform:x86 $target "/out:$exe" @sources
 if ($LASTEXITCODE) { throw '编译失败。' }
 if ($CheckWindow) {
     $image = Join-Path $runDir 'preview.png'

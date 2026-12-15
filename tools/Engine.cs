@@ -47,6 +47,7 @@ internal sealed class Engine : IDisposable
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeGetOption(UIntPtr id, string option);
     [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeSetOption(UIntPtr id, string option, int value);
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeProcessKey(UIntPtr id, int code, int mask);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeSelectCandidateOnCurrentPage(UIntPtr id, UIntPtr index);
     [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeClearComposition(UIntPtr id);
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeGetContext(UIntPtr id, ref Context c);
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeFreeContext(ref Context c);
@@ -107,9 +108,20 @@ internal sealed class Engine : IDisposable
 
     public bool Handled { get; private set; }
 
-    public string Key(int code)
+    public string Click(int index)
     {
-        Handled = RimeProcessKey(session, code, 0) != 0;
+        Handled = RimeSelectCandidateOnCurrentPage(session, new UIntPtr((uint)index)) != 0;
+        return Result();
+    }
+
+    public string Key(int code, int mask = 0)
+    {
+        Handled = RimeProcessKey(session, code, mask) != 0;
+        return Result();
+    }
+
+    private string Result()
+    {
         var commit = new Commit { size = Marshal.SizeOf(typeof(Commit)) - 4 };
         if (RimeGetCommit(session, ref commit) == 0) return "";
         try { return Read(commit.text); }
@@ -118,17 +130,34 @@ internal sealed class Engine : IDisposable
 
     public void Clear() { RimeClearComposition(session); }
 
-    public string[] Candidates()
+    public string Label(int index)
+    {
+        var ctx = new Context { size = Marshal.SizeOf(typeof(Context)) - 4 };
+        if (RimeGetContext(session, ref ctx) == 0) return null;
+        try
+        {
+            if (ctx.labels == IntPtr.Zero || index < 0 || index >= ctx.count) return null;
+            return Read(Marshal.ReadIntPtr(ctx.labels, index * IntPtr.Size));
+        }
+        finally { RimeFreeContext(ref ctx); }
+    }
+
+    public string[] Candidates(bool includeActions = false, bool comments = false)
     {
         var ctx = new Context { size = Marshal.SizeOf(typeof(Context)) - 4 };
         if (RimeGetContext(session, ref ctx) == 0) return new string[0];
         try
         {
-            var words = new string[ctx.count];
+            var words = new List<string>();
             // Each RimeCandidate stores three pointers (text, comment, reserved).
-            for (int i = 0; i < words.Length; ++i)
-                words[i] = Read(Marshal.ReadIntPtr(ctx.candidates, i * 3 * IntPtr.Size));
-            return words;
+            for (int i = 0; i < ctx.count; ++i)
+            {
+                int offset = i * 3 * IntPtr.Size;
+                string text = Read(Marshal.ReadIntPtr(ctx.candidates, offset));
+                if (includeActions || text.Length != 0)
+                    words.Add(comments ? Read(Marshal.ReadIntPtr(ctx.candidates, offset + IntPtr.Size)) : text);
+            }
+            return words.ToArray();
         }
         finally { RimeFreeContext(ref ctx); }
     }

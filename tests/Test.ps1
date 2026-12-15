@@ -58,6 +58,24 @@ foreach ($item in $Payload) {
 }
 Write-Host '全新安装、升级备份和重复安装检查通过。'
 
+$prefs = Join-Path $profilePath 'appearance.txt'
+$look = Join-Path $profilePath 'chumo_appearance.yaml'
+[IO.File]::WriteAllText($prefs, '35,1,2,2,12,0,1', $Utf8)
+Install-ChumoAppearance $profilePath $prefs
+$expected = [IO.File]::ReadAllText($look)
+foreach ($item in 'style/font_face: KaiTi','style/font_point: 21','style/label_font_point: 0',
+                  'style/color_scheme: chumo_dark','back_color: 0xa6232736') {
+    if (!$expected.Contains($item)) { throw "外观转换失败 $item" }
+}
+[IO.File]::WriteAllText($prefs, '100,1,2,2,12,0,1', $Utf8)
+Install-ChumoAppearance $profilePath $prefs
+if ([IO.File]::ReadAllText($look) -cne $expected) { throw '不应导入无效外观' }
+[IO.File]::WriteAllText($look, 'preserve', $Utf8)
+[IO.File]::WriteAllText($prefs, '48,1,0,0,4,1,1', $Utf8)
+Install-ChumoAppearance $profilePath $prefs
+if ([IO.File]::ReadAllText($look) -cne 'preserve') { throw '不应覆盖用户外观' }
+Write-Host '外观转换和用户配置保护检查通过。'
+
 $runner = Join-Path $ProjectRoot 'tools\Run.ps1'
 & $runner -WeaselDir $WeaselDir
 & $runner -WeaselDir $WeaselDir -CheckWindow

@@ -3,24 +3,87 @@ local predict = require("chumo_model")
 local processor = {}
 local option = "chumo_prediction"
 local tag = "chumo_next"
+local panel = "chumo_panel"
+local gear = "chumo_gear"
+local switches = {option, "zh_simp", "ascii_punct", "full_shape"}
 
-local function showing(ctx)
+local function marked(ctx, name)
     local segment = ctx.composition:back()
-    return segment and segment:has_tag(tag)
+    return segment and segment:has_tag(name)
 end
 
 local function enabled(ctx)
     return ctx:get_option(option) and not ctx:get_option("ascii_mode")
 end
 
+local function menu(ctx, name)
+    local segment = Segment(0, 0)
+    segment.tags = Set({"placeholder", name})
+    ctx.composition:push_back(segment)
+    ctx.caret_pos = 0
+end
+
+-- 操作项的正文为空，界面只绘制注释。仅在完整的首段插入，
+-- 避免在逐段选词或移动光标后点击齿轮时把未完成的文字送入应用。
+local function toolbar(input, env)
+    local ctx = env.engine.context
+    local seg = ctx.composition:back()
+    if seg and seg:has_tag(panel) then
+        -- 在 uniquifier 之后才展开，避免空正文的操作被去重。
+        local labels = {ctx:get_option(option) and "关闭联想" or "开启联想",
+            ctx:get_option("zh_simp") and "转繁体" or "转简体",
+            ctx:get_option("ascii_punct") and "中文标点" or "英文标点",
+            ctx:get_option("full_shape") and "半角" or "全角", "返回"}
+        for _, label in ipairs(labels) do yield(Candidate(panel, 0, 0, "", label)) end
+        return
+    end
+    local length = #ctx.input
+    local active = env.engine.schema.config:get_int("menu/page_size") == 6
+        and seg and seg.start == 0 and seg._end == length and ctx.caret_pos == length
+    local n = 0
+    for cand in input:iter() do
+        yield(cand)
+        n = n + 1
+        if active and n % 5 == 0 then
+            yield(Candidate(gear, 0, length, "", "⚙"))
+        end
+    end
+end
+
+local function remember(ctx, env)
+    env.saved = {code = ctx.input, words = marked(ctx, tag) and ctx:get_property(tag),
+                 prefix = env.prefix}
+end
+
+local function resume(ctx, env)
+    local saved = env.saved
+    env.saved = nil
+    if not saved then return end
+    if saved.code ~= "" then
+        ctx.input = saved.code
+    elseif saved.words and enabled(ctx) then
+        env.prefix = saved.prefix
+        ctx:set_property(tag, saved.words)
+        menu(ctx, tag)
+    end
+end
+
 function processor.init(env)
     local ctx = env.engine.context
     env.commit = ctx.commit_notifier:connect(function(c)
         env.pending = nil
-        if not enabled(c) then return end
         local candidate = c:get_selected_candidate()
+        if candidate and candidate.type == gear then
+            remember(c, env)
+            env.action = gear
+            return
+        elseif candidate and candidate.type == panel then
+            env.action = c.composition:back().selected_index + 1
+            return
+        end
+        if not enabled(c) then return end
         if not candidate or candidate.type == "chumo" then return end
-        local previous = showing(c) and env.prefix or ""
+        local previous = marked(c, tag) and env.prefix or ""
         local words, prefix = predict(c:get_commit_text(), previous,
             env.engine.schema.config, c:get_option("zh_simp"))
         if words then
@@ -32,6 +95,19 @@ function processor.init(env)
     -- Commit 回调结束后 Rime 会清空原拼音。在随后的空状态更新里创建菜单。
     env.update = ctx.update_notifier:connect(function(c)
         if c:is_composing() then return end
+        local action = env.action
+        env.action = nil
+        if action then
+            if action == gear then
+                menu(c, panel)
+            else
+                local key = switches[action]
+                if key then c:set_option(key, not c:get_option(key)) end
+                resume(c, env)
+            end
+            return
+        end
+        env.saved = nil
         local words = env.pending
         env.pending = nil
         if not words or not enabled(c) then
@@ -39,14 +115,11 @@ function processor.init(env)
             return
         end
         c:set_property(tag, words)
-        local segment = Segment(0, 0)
-        segment.tags = Set({"placeholder", tag})
-        c.composition:push_back(segment)
-        c.caret_pos = 0  -- 通知引擎为这个空段生成候选。
+        menu(c, tag)
     end)
 
     env.option = ctx.option_update_notifier:connect(function(c)
-        if not enabled(c) and showing(c) then c:clear() end
+        if not enabled(c) and marked(c, tag) then c:clear() end
     end)
 end
 
@@ -58,8 +131,26 @@ end
 
 function processor.func(key, env)
     local ctx = env.engine.context
-    if key:release() or not showing(ctx) then return 2 end
+    if key:release() then return 2 end
     local k = key:repr()
+    if marked(ctx, panel) then
+        if k:match("^[1-5]$") then return 2 end
+        if k == "Escape" or k == "BackSpace" or k == "Control+comma" then
+            env.action = 5
+            ctx:clear()
+            return 1
+        end
+        if k == "space" or k == "Left" or k == "Right" then return 2 end
+        ctx:clear()
+        return 2
+    end
+    if k == "Control+comma" and ctx:is_composing() and not ctx:get_option("ascii_mode") then
+        remember(ctx, env)
+        env.action = gear
+        ctx:clear()
+        return 1
+    end
+    if not marked(ctx, tag) then return 2 end
     -- 只把有效的选词键交给原生选择器。其他按键先收起菜单，再正常处理。
     if k == "space" then return 2 end
     if k:match("^[1-5]$") and ctx.composition:back():get_candidate_at(tonumber(k) - 1) then
@@ -71,12 +162,15 @@ function processor.func(key, env)
 end
 
 local function translate(_, segment, env)
+    local ctx = env.engine.context
+    if segment:has_tag(panel) then
+        yield(Candidate(panel, 0, 0, "", ""))
+        return
+    end
     if not segment:has_tag(tag) then return end
-    local comment = " 〔联想〕"
-    for text in env.engine.context:get_property(tag):gmatch("[^\t]+") do
-        yield(Candidate("prediction", 0, 0, text, comment))
-        comment = ""
+    for text in ctx:get_property(tag):gmatch("[^\t]+") do
+        yield(Candidate("prediction", 0, 0, text, ""))
     end
 end
 
-return { processor = processor, translator = translate }
+return { processor = processor, translator = translate, toolbar = toolbar }

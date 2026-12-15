@@ -17,6 +17,10 @@ if (!(Test-Path -LiteralPath (Join-Path $homeDir 'data\luna_pinyin_simp.schema.y
     throw '小狼毫缺少朙月拼音·简化字，请使用包含默认词库的小狼毫安装包。'
 }
 Copy-ChumoFiles $profilePath
+$version = [IO.File]::ReadAllText((Join-Path $ProjectRoot 'VERSION')).Trim()
+if ($version -match '^\d+\.\d+\.\d+$') {
+    Install-ChumoAppearance $profilePath (Join-Path $ProjectRoot ".local\preview-$version\profile\appearance.txt")
+}
 Write-Host "初墨方案已复制到 $profilePath"
 Write-Host '请在小狼毫设置中勾选「初墨拼音」，保留你常用的其他方案，确认并等待部署。'
 Write-Host '在记事本中切换到小狼毫，按 F4 选择「初墨拼音」。'

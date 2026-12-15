@@ -5,13 +5,15 @@ __include: luna_pinyin_simp.schema:/
 schema:
   schema_id: chumo_pinyin
   name: 初墨拼音
-  version: "0.2.0"
+  version: "0.3.0"
   author: [ 初墨拼音项目 ]
   description: |
     简体中文全拼，支持上屏联想。输入 vhelp 查看日期、时间和常用短语指令。
 
 menu:
-  page_size: 5
+  # 第六格只放操作入口，拼音和联想仍各有五个选词键。
+  page_size: 6
+  alternative_select_labels: [ "1", "2", "3", "4", "5", " " ]
 
 switches/+:
   - name: chumo_prediction
@@ -47,15 +49,56 @@ chumo_private:
 style:
   horizontal: true
   inline_preedit: true
-  label_format: "%s."
+  label_format: "%s"
+  font_face: Microsoft YaHei UI
+  label_font_face: Segoe UI
+  comment_font_face: "Segoe UI Symbol, Microsoft YaHei UI"
+  font_point: 15
+  label_font_point: 10
+  comment_font_point: 13
+  color_scheme: chumo_light
+  color_scheme_dark: chumo_dark
   layout:
-    candidate_spacing: 14
-    hilite_padding: 5
-    margin_x: 12
-    margin_y: 10
-    round_corner: 6
-    corner_radius: 9
+    align_type: center
+    candidate_spacing: 24
+    hilite_spacing: 6
+    hilite_padding: 6
+    margin_x: 18
+    margin_y: 14
+    border_width: 1
+    round_corner: 7
+    corner_radius: 13
+
+preset_color_schemes:
+  chumo_light:
+    color_format: argb
+    back_color: 0xeaf8faff
+    border_color: 0x304b5564
+    text_color: 0x14181e
+    candidate_text_color: 0x14181e
+    candidate_back_color: 0x00000000
+    label_color: 0x485364
+    comment_text_color: 0x485364
+    hilited_candidate_text_color: 0x0b1018
+    hilited_label_color: 0x14181e
+    hilited_comment_text_color: 0x14181e
+    hilited_candidate_back_color: 0x17142137
+  chumo_dark:
+    color_format: argb
+    back_color: 0xe6232736
+    border_color: 0x36ffffff
+    text_color: 0xfafaff
+    candidate_text_color: 0xfafaff
+    candidate_back_color: 0x00000000
+    label_color: 0xcdd4e8
+    comment_text_color: 0xcdd4e8
+    hilited_candidate_text_color: 0xffffff
+    hilited_label_color: 0xffffff
+    hilited_comment_text_color: 0xffffff
+    hilited_candidate_back_color: 0x20ffffff
 
 __patch:
   - "engine/processors/@before 0": lua_processor@*chumo_predict*processor
+  - "engine/filters/+": [ "lua_filter@*chumo_predict*toolbar" ]
+  - chumo_appearance:/patch?
   - chumo_pinyin.custom:/patch?
