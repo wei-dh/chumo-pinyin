@@ -5,7 +5,7 @@ __include: luna_pinyin_simp.schema:/
 schema:
   schema_id: chumo_pinyin
   name: 初墨拼音
-  version: "0.4.0"
+  version: "0.4.1"
   author: [ 初墨拼音项目 ]
   description: |
     简体中文全拼，支持上屏联想。输入 vhelp 查看日期、时间和常用短语指令。

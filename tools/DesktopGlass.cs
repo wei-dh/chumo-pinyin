@@ -16,12 +16,6 @@ internal static class DesktopGlass
 
     [DllImport("user32.dll")]
     static extern int SetWindowCompositionAttribute(IntPtr window, ref Data data);
-    [DllImport("gdi32.dll")]
-    static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int width, int height);
-    [DllImport("user32.dll")]
-    static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
-    [DllImport("gdi32.dll")]
-    static extern bool DeleteObject(IntPtr obj);
     [DllImport("user32.dll")]
     static extern int GetWindowLong(IntPtr hwnd, int index);
     [DllImport("user32.dll")]
@@ -67,7 +61,7 @@ internal static class DesktopGlass
         var hwnd = new WindowInteropHelper(window).Handle;
         var accent = new Accent {
             State = effect == 2 ? 4 : effect == 1 ? 3 : 0,
-            Gradient = effect == 2 ? (dark ? 0x40271C18 : 0x40FFFFFF) : 0
+            Gradient = effect == 2 ? (dark ? 0x40371B15 : 0x40FFFFFF) : 0
         };
         var data = new Data { Attribute = 19, Size = Marshal.SizeOf(typeof(Accent)) };
         data.Pointer = Marshal.AllocHGlobal(data.Size);
@@ -79,20 +73,6 @@ internal static class DesktopGlass
         }
         catch (EntryPointNotFoundException) { }
         finally { Marshal.FreeHGlobal(data.Pointer); }
-    }
-
-    public static void Round(Window window)
-    {
-        var source = PresentationSource.FromVisual(window);
-        if (source == null || window.ActualHeight < 1) return;
-        Matrix scale = source.CompositionTarget.TransformToDevice;
-        int width = (int)Math.Round(window.ActualWidth * scale.M11);
-        int height = (int)Math.Round(window.ActualHeight * scale.M22);
-        int diameter = (int)Math.Round(28 * scale.M11);
-        var region = CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter);
-        // Windows owns a region after a successful SetWindowRgn.
-        if (region != IntPtr.Zero && SetWindowRgn(new WindowInteropHelper(window).Handle, region, true) == 0)
-            DeleteObject(region);
     }
 
     public static void KeepVisible(Window window)

@@ -83,6 +83,9 @@ internal sealed partial class Preview
         insert = delegate(string text) { commit = text; };
         bool used = Feed(key);
         insert = null;
+#if VERIFY
+        if (testHost) CheckServiceFrame(commit);
+#endif
         var data = Encoding.Unicode.GetBytes(commit);
         if (data.Length > 8192) { Forget(); return null; }
         var reply = new byte[8 + data.Length];
@@ -228,6 +231,16 @@ internal sealed partial class Preview
         EventWaitHandle stop;
         if (EventWaitHandle.TryOpenExisting("Local\\" + Pipe + ".quit", out stop))
             using (stop) stop.Set();
-        return 0;
+        // The previous version owns the same per-session pipe until the
+        // dispatcher and Rime have both shut down. Do not race its shutdown.
+        var elapsed = Stopwatch.StartNew();
+        while (elapsed.ElapsedMilliseconds < 10000)
+        {
+            Mutex running;
+            if (!Mutex.TryOpenExisting("Local\\" + Pipe, out running)) return 0;
+            running.Dispose();
+            Thread.Sleep(100);
+        }
+        return 1;
     }
 }

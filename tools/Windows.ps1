@@ -90,10 +90,11 @@ if (!$Remove) {
     if (!(Test-Path -LiteralPath (Join-Path $ProjectRoot '.local\weasel\rime.dll'))) { $null = Find-Weasel }
     Write-Host "即将安装初墨拼音 $version，保留其他输入法和当前默认选择。"
 }
-if ($Remove -and (Test-Path -LiteralPath $exe -PathType Leaf)) {
-    Start-Process -FilePath $exe -ArgumentList '--stop' -WindowStyle Hidden -Wait
-    Start-Sleep -Seconds 1
+function Stop-ChumoHost {
+    $stop = Start-Process -FilePath $exe -ArgumentList '--stop' -WindowStyle Hidden -Wait -PassThru
+    if ($stop.ExitCode) { throw '初墨后台服务尚未退出。请重新登录 Windows，再运行本脚本。' }
 }
+if ($Remove -and (Test-Path -LiteralPath $exe -PathType Leaf)) { Stop-ChumoHost }
 if ($admin) { Invoke-ChumoMachineAction }
 else {
     $arguments = '-NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File "{0}" -Machine' -f $PSCommandPath
@@ -129,6 +130,8 @@ $link.TargetPath = $exe
 $link.Arguments = '--service'
 $link.WorkingDirectory = $folder
 $link.Save()
+# Use the newly installed binary to signal the old service for this user only.
+Stop-ChumoHost
 $service = Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList '--service' -WindowStyle Hidden -PassThru
 if ($service.WaitForExit(1000) -and $service.ExitCode) { throw '输入服务启动失败。' }
 Write-Host '请等词库初始化后按 Win + 空格选择「初墨拼音」。下次登录后从开始菜单打开「初墨拼音」。'

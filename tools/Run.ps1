@@ -117,6 +117,15 @@ if ($PrepareService) {
                 if ($bits -eq 64 -and ![Environment]::Is64BitOperatingSystem) { continue }
                 & (Join-Path $runDir "Test$bits.exe")
                 if ($LASTEXITCODE) { throw "TSF $bits 位测试失败" }
+                foreach ($view in 'spelling', 'preview', 'panel') {
+                    $actual = Join-Path $runDir "tsf-$view.png"
+                    $expected = Join-Path $runDir "$view.png"
+                    if ((Get-ChumoHash $actual) -ne (Get-ChumoHash $expected)) {
+                        throw "TSF $bits 位候选窗与试打渲染不同 $view"
+                    }
+                    [IO.File]::Move($actual, (Join-Path $runDir "tsf$bits-$view.png"))
+                }
+                Write-Host "TSF $bits 位全拼、联想和设置截图与试打完全一致。"
             }
         } finally {
             if (!$hostApp.HasExited) { & (Join-Path $runDir 'Test32.exe') close }

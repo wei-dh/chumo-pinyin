@@ -76,7 +76,7 @@ internal sealed partial class Preview
         fontPx.SelectionChanged += delegate { ShowWords(); };
         window.SourceInitialized += delegate { loaded = true; DesktopGlass.NoActivate(window); Look(); };
         window.SizeChanged += delegate {
-            if (loaded) { DesktopGlass.Round(window); DesktopGlass.KeepVisible(window); }
+            if (loaded) DesktopGlass.KeepVisible(window);
         };
         window.Closed += delegate { WriteSettings(); };
         Look();
@@ -87,7 +87,8 @@ internal sealed partial class Preview
 
     void ReadSettings()
     {
-        int[] values = { 48, 1, 0, 0, 4, 1, 1 };
+        // Match the approved dark preview for new users. Saved choices still win.
+        int[] values = { 48, 1, 2, 0, 5, 1, 1 };
         int[] max = { 68, 2, 2, 3, 12, 1, 1 };
         try
         {
@@ -142,12 +143,11 @@ internal sealed partial class Preview
         bool dark = theme.SelectedIndex == 2 || (theme.SelectedIndex == 0 &&
             Object.Equals(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
                 "AppsUseLightTheme", 1), 0));
-        window.Resources["Ink"] = Paint(dark ? "#FBFCFF" : "#12161D");
-        window.Resources["Dim"] = Paint(dark ? "#D6DCE8" : "#404958");
+        window.Resources["Ink"] = Paint(dark ? "#FBFCFF" : "#11151C");
+        window.Resources["Dim"] = Paint(dark ? "#DCE3F3" : "#3C4652");
         window.Resources["Rule"] = Paint(dark ? "#33FFFFFF" : "#29131B2D");
         window.Resources["Wash"] = Paint(dark ? "#20FFFFFF" : "#16131B2D");
-        window.Resources["Base"] = Paint(dark ? "#181C27" : "#FFFFFF");
-        window.Resources["Edge"] = Paint(dark ? "#57FFFFFF" : "#4840546C");
+        window.Resources["Base"] = Paint(dark ? "#151B37" : "#FFFFFF");
         Get<TextBlock>("Percent").Text = (int)trans.Value + "%";
         var tint = (SolidColorBrush)window.Resources["Base"];
         glass.Background = new SolidColorBrush(tint.Color) { Opacity = 1.0 - trans.Value / 100.0 };
@@ -183,8 +183,8 @@ internal sealed partial class Preview
         words.Children.Clear();
         words.ColumnDefinitions.Clear();
         if (list.Length == 0) return;
-        spelling.Measure(new Size(160, 62));
-        double available = glass.Width - 91 - spelling.DesiredSize.Width;
+        spelling.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
+        double available = glass.Width - gear.Width - words.Margin.Left - words.Margin.Right - spelling.DesiredSize.Width;
         var face = new FontFamily(faces[typeface.SelectedIndex]);
         for (int i = 0; i < list.Length; i++)
         {
@@ -213,8 +213,8 @@ internal sealed partial class Preview
             cell.Children.Add(content);
             if (i == 0)
             {
-                var line = new Border { Height = 3, Width = Math.Min(64, available / list.Length * .68),
-                    VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(2) };
+                var line = new Border { Height = 3, Width = Math.Min(68, available / list.Length * .68),
+                    VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
                 line.SetResourceReference(Border.BackgroundProperty, "Ink");
                 cell.Children.Add(line);
             }

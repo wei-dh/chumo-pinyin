@@ -14,6 +14,31 @@ internal sealed partial class Preview
         if (!ok) throw new Exception(message);
     }
 
+    void CheckStrip()
+    {
+        var strip = Get<Grid>("Strip");
+        Require(glass.CornerRadius == new CornerRadius(0) && panel.CornerRadius == new CornerRadius(0)
+            && glass.BorderThickness == new Thickness(0), "候选栏不能有圆角或外边框");
+        Require(glass.Width == 582 && strip.Height == 68 && strip.ColumnDefinitions.Count == 3,
+            "单行尺寸或齿轮分隔发生变化");
+        Require(Open || glass.ActualHeight == strip.ActualHeight, "背景越过横线");
+        foreach (var name in new[] { "TopLine", "BottomLine" })
+        {
+            var line = Get<Border>(name);
+            Point at = line.TranslatePoint(new Point(), glass);
+            double expected = name == "TopLine" ? 0 : strip.ActualHeight - line.ActualHeight;
+            Require(line.Height == 1 && line.Opacity == .35 && line.Background == window.Resources["Ink"],
+                "上下线应使用文字色、1 像素线宽和 35% 不透明度");
+            Require(at.X == 0 && Math.Abs(at.Y - expected) < .01 && line.ActualWidth == glass.ActualWidth,
+                "上下线必须在直角处贴边");
+        }
+        var first = (Grid)((Button)words.Children[0]).Content;
+        var active = (Border)first.Children[1];
+        Require(active.CornerRadius == new CornerRadius(0) && active.Height == 3 &&
+            Math.Abs(active.TranslatePoint(new Point(0, active.ActualHeight), glass).Y - strip.ActualHeight) < .01,
+            "首选高亮应贴住下沿");
+    }
+
     void Snapshot(string path)
     {
         glass.UpdateLayout();
@@ -23,7 +48,7 @@ internal sealed partial class Preview
         Console.WriteLine("{0} {1}x{2}", Path.GetFileName(path), glass.ActualWidth, glass.ActualHeight);
         Require(!Open || glass.ActualHeight > 220, "选项面板被裁剪");
         Require(gear.ActualWidth >= 40 && gear.Content is System.Windows.Shapes.Path, "齿轮必须是独立图标");
-        Require(Open || glass.ActualHeight <= 68, "候选栏出现了第二行");
+        CheckStrip();
         var image = new RenderTargetBitmap((int)Math.Ceiling(glass.ActualWidth * 2),
             (int)Math.Ceiling(glass.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
         // Supply a neutral desktop behind the translucent view. No screen capture.
@@ -37,13 +62,25 @@ internal sealed partial class Preview
             background.GradientStops.Add(new GradientStop(Color.FromRgb(60, 65, 136), .28));
             background.GradientStops.Add(new GradientStop(Color.FromRgb(103, 89, 139), .61));
             background.GradientStops.Add(new GradientStop(Color.FromRgb(64, 89, 154), 1));
-            drawing.DrawRoundedRectangle(background, null, new Rect(glass.RenderSize), 14, 14);
+            drawing.DrawRectangle(background, null, new Rect(glass.RenderSize));
         }
         image.Render(wallpaper);
         image.Render(glass);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(image));
         using (Stream file = File.Create(path)) png.Save(file);
+    }
+
+    // Capture only the isolated TSF fixture, never an application or the desktop.
+    void CheckServiceFrame(string committed)
+    {
+        string dir = AppDomain.CurrentDomain.BaseDirectory;
+        if (code == "nihao") Snapshot(Path.Combine(dir, "tsf-spelling.png"));
+        if (committed != "你好") return;
+        Snapshot(Path.Combine(dir, "tsf-preview.png"));
+        gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Snapshot(Path.Combine(dir, "tsf-panel.png"));
+        gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     void TypeCode(string text)
@@ -76,7 +113,8 @@ internal sealed partial class Preview
         Require(!InputMethod.GetIsInputMethodEnabled(editor), "系统输入法不应抢先处理试打按键");
         var folder = Path.GetDirectoryName(path);
         Require(State == 0 && editor.Text == "" && words.Children.Count == 0, "不应预填联想");
-        theme.SelectedIndex = 2;
+        string initialSettings = Settings();
+        Require(initialSettings == "48,1,2,0,5,1,1", "初始样式没有采用深色磨砂和 21 px 字号");
         TypeCode("nihao");
         Require(window.IsVisible && new WindowInteropHelper(window).Handle != IntPtr.Zero, "未弹出真实候选窗");
         Require(FocusManager.GetFocusedElement(editorWindow) == editor, "候选窗夺取了编辑焦点");
@@ -124,6 +162,8 @@ internal sealed partial class Preview
         prediction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         window.Close();
         editorWindow.Close();
+        // Run the service comparison with the same preferences as the editor snapshots.
+        File.WriteAllText(settingsFile, initialSettings);
         Console.WriteLine("Editor, preedit, click, selection, punctuation, cancellation and prediction checks passed.");
     }
 }

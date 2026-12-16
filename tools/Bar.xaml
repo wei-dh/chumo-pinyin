@@ -7,12 +7,11 @@
         FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="{DynamicResource Ink}"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
-    <SolidColorBrush x:Key="Ink" Color="#12161D"/>
-    <SolidColorBrush x:Key="Dim" Color="#404958"/>
+    <SolidColorBrush x:Key="Ink" Color="#11151C"/>
+    <SolidColorBrush x:Key="Dim" Color="#3C4652"/>
     <SolidColorBrush x:Key="Rule" Color="#29131B2D"/>
     <SolidColorBrush x:Key="Wash" Color="#16131B2D"/>
     <SolidColorBrush x:Key="Base" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="Edge" Color="#48394258"/>
     <Style TargetType="Button">
       <Setter Property="Focusable" Value="False"/>
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
@@ -23,8 +22,8 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border Background="{TemplateBinding Background}" CornerRadius="7">
-              <Border x:Name="Hover" Background="Transparent" CornerRadius="7" Padding="{TemplateBinding Padding}">
+            <Border Background="{TemplateBinding Background}">
+              <Border x:Name="Hover" Background="Transparent" Padding="{TemplateBinding Padding}">
                 <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
               </Border>
@@ -41,12 +40,12 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Padding" Value="11,6"/>
-      <Setter Property="Margin" Value="7,0,0,0"/>
-      <Setter Property="Background" Value="{DynamicResource Wash}"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Style x:Key="StripLine" TargetType="Border">
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource Ink}"/>
+      <Setter Property="Opacity" Value="0.35"/>
+      <Setter Property="IsHitTestVisible" Value="False"/>
+      <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>
     <Style TargetType="CheckBox">
       <Setter Property="Focusable" Value="False"/>
@@ -145,30 +144,29 @@
       </Setter>
     </Style>
   </Window.Resources>
-  <Border x:Name="Glass" Width="594" CornerRadius="14" BorderThickness="1"
-          BorderBrush="{DynamicResource Edge}" Background="{DynamicResource Base}">
+  <Border x:Name="Glass" Width="582" Background="{DynamicResource Base}" SnapsToDevicePixels="True">
     <StackPanel>
-      <Grid x:Name="Strip" Height="64" Margin="18,0,9,0" Background="Transparent">
+      <Grid x:Name="Strip" Height="68" Background="Transparent">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="1"/><ColumnDefinition Width="50"/>
+          <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
-        <TextBlock x:Name="Spelling" FontFamily="Segoe UI" FontSize="17" Foreground="{DynamicResource Dim}"
-                   MaxWidth="132" Margin="1,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        <Grid x:Name="Words" Grid.Column="1" Margin="0,0,9,0"/>
-        <TextBlock x:Name="Idle" Grid.Column="1" Margin="5,0,12,0" VerticalAlignment="Center"
+        <!-- Keep both rules inside the strip. The selection overlays the bottom rule. -->
+        <Border x:Name="TopLine" Grid.ColumnSpan="3" Style="{StaticResource StripLine}" VerticalAlignment="Top"/>
+        <Border x:Name="BottomLine" Grid.ColumnSpan="3" Style="{StaticResource StripLine}" VerticalAlignment="Bottom"/>
+        <TextBlock x:Name="Spelling" FontFamily="Segoe UI" FontWeight="Medium" FontSize="16" Foreground="{DynamicResource Ink}"
+                   MinWidth="76" MaxWidth="132" Margin="20,0,5,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <Grid x:Name="Words" Grid.Column="1" Margin="0,0,10,0"/>
+        <TextBlock x:Name="Idle" Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center"
                    FontSize="17" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis"/>
-        <Border Grid.Column="2" Height="24" Background="{DynamicResource Rule}"/>
-        <Button Grid.Column="3" x:Name="Gear" Width="42" Height="42" Padding="0" AutomationProperties.Name="设置"
+        <Button Grid.Column="2" x:Name="Gear" Width="52" Height="44" Padding="0" AutomationProperties.Name="设置"
                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-          <Path Stroke="{DynamicResource Ink}" StrokeThickness="1.65" StrokeLineJoin="Round"
+          <Path Stroke="{DynamicResource Dim}" StrokeThickness="1.65" StrokeLineJoin="Round"
                 Width="19" Height="19" Stretch="Uniform"
                 Data="M10,2.3 H14 L14.65,4.62 16.55,5.72 18.91,5.14 20.91,8.6 19.21,10.36 19.21,13.64 20.91,15.4 18.91,18.86 16.55,18.28 14.65,19.38 14,21.7 10,21.7 9.35,19.38 7.45,18.28 5.09,18.86 3.09,15.4 4.79,13.64 4.79,10.36 3.09,8.6 5.09,5.14 7.45,5.72 9.35,4.62 Z M15.3,12 A3.3,3.3 0 1 1 8.7,12 A3.3,3.3 0 1 1 15.3,12 Z"/>
         </Button>
       </Grid>
-      <Border x:Name="Panel" Visibility="Collapsed" Padding="22,0,22,18" CornerRadius="0,0,13,13">
-        <StackPanel>
-          <Border Height="1" Background="{DynamicResource Rule}"/>
+      <Border x:Name="Panel" Visibility="Collapsed" Padding="20,0,20,18">
           <Grid Margin="0,16,0,15">
             <Grid.ColumnDefinitions>
               <ColumnDefinition/><ColumnDefinition Width="45"/><ColumnDefinition/>
@@ -203,7 +201,6 @@
               </Grid>
             </StackPanel>
           </Grid>
-        </StackPanel>
       </Border>
     </StackPanel>
   </Border>
