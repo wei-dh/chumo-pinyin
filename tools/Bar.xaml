@@ -14,6 +14,7 @@
     <SolidColorBrush x:Key="Base" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Edge" Color="#48394258"/>
     <Style TargetType="Button">
+      <Setter Property="Focusable" Value="False"/>
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Background" Value="Transparent"/>
@@ -48,6 +49,7 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style TargetType="CheckBox">
+      <Setter Property="Focusable" Value="False"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="Template">
@@ -71,6 +73,7 @@
       </Setter>
     </Style>
     <Style TargetType="ComboBox">
+      <Setter Property="Focusable" Value="False"/>
       <Setter Property="Height" Value="30"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
@@ -176,7 +179,7 @@
                 <TextBlock Text="背景透明度"/>
                 <TextBlock x:Name="Percent" HorizontalAlignment="Right" Foreground="{DynamicResource Dim}"/>
               </Grid>
-              <Slider x:Name="Trans" Minimum="0" Maximum="68" TickFrequency="1" Margin="0,1,0,9" AutomationProperties.Name="背景透明度"/>
+              <Slider x:Name="Trans" Focusable="False" Minimum="0" Maximum="68" TickFrequency="1" Margin="0,1,0,9" AutomationProperties.Name="背景透明度"/>
               <Grid Height="41">
                 <TextBlock Text="磨砂效果" VerticalAlignment="Center"/>
                 <ComboBox x:Name="Frost" HorizontalAlignment="Right" Width="133" AutomationProperties.Name="磨砂效果"/>

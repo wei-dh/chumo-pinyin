@@ -31,6 +31,17 @@ internal static class DesktopGlass
     {
         var hwnd = new WindowInteropHelper(window).Handle;
         SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | 0x08000000 | 0x80);
+        HwndSource.FromHwnd(hwnd).AddHook(KeepEditorActive);
+    }
+
+    static IntPtr KeepEditorActive(IntPtr hwnd, int message, IntPtr w, IntPtr l, ref bool handled)
+    {
+        if (message == 0x0021) // WM_MOUSEACTIVATE
+        {
+            handled = true;
+            return new IntPtr(3); // MA_NOACTIVATE: deliver the click without taking focus
+        }
+        return IntPtr.Zero;
     }
 
     public static void Position(Window window, Point caret)

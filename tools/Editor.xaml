@@ -40,7 +40,8 @@
     </StackPanel>
     <Border Grid.Row="1" Margin="0,7,0,0" Background="White" BorderBrush="#DCE0E6" BorderThickness="1" CornerRadius="12">
       <Grid Margin="21,17,16,16">
-        <TextBox x:Name="Editor" Background="Transparent" Foreground="#111827" BorderThickness="0" Padding="0"
+        <TextBox x:Name="Editor" InputMethod.IsInputMethodEnabled="False"
+                 Background="Transparent" Foreground="#111827" BorderThickness="0" Padding="0"
                  FontSize="22" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                  SelectionBrush="#6F9DE1" SpellCheck.IsEnabled="False" AutomationProperties.Name="试打正文"/>
         <TextBlock x:Name="Guide" IsHitTestVisible="False" Margin="5,3,0,0" Foreground="#748092" FontSize="16"

@@ -80,7 +80,7 @@ if ($Preview -or $CheckWindow -or $PrepareService) {
 & $compiler /nologo /codepage:65001 /platform:x86 $target "/out:$exe" @sources
 if ($LASTEXITCODE) { throw '编译失败。' }
 if ($PrepareService) {
-    $hash = (Get-FileHash -LiteralPath (Join-Path $runDir 'rime.dll')).Hash
+    $hash = Get-ChumoHash (Join-Path $runDir 'rime.dll')
     if ($hash -ne 'CD3CCDB56CB5DD1B8483F501130D17A1631936D29BB006426D579B383256489C') {
         throw '引擎文件与小狼毫 0.17.4 不符，未安装。'
     }

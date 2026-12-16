@@ -73,6 +73,7 @@ internal sealed partial class Preview
         editorWindow.Show();
         editorWindow.UpdateLayout();
         FocusManager.SetFocusedElement(editorWindow, editor);
+        Require(!InputMethod.GetIsInputMethodEnabled(editor), "系统输入法不应抢先处理试打按键");
         var folder = Path.GetDirectoryName(path);
         Require(State == 0 && editor.Text == "" && words.Children.Count == 0, "不应预填联想");
         theme.SelectedIndex = 2;

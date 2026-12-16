@@ -10,6 +10,13 @@ $Payload = @(
 )
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
+function Get-ChumoHash([string]$Path) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($Path)
+    try { [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+    finally { $stream.Dispose(); $sha.Dispose() }
+}
+
 # 只接受试打窗口保存的数字选项。用户的 .custom.yaml 在本补丁之后加载。
 function Install-ChumoAppearance([string]$Destination, [string]$Preferences) {
     if (!(Test-Path -LiteralPath $Preferences -PathType Leaf)) { return }
@@ -81,7 +88,7 @@ function Copy-ChumoFiles([string]$Destination) {
         $from = Join-Path $source $item
         $to = Join-Path $Destination $item
         if (Test-Path -LiteralPath $to -PathType Leaf) {
-            if ((Get-FileHash -LiteralPath $from).Hash -eq (Get-FileHash -LiteralPath $to).Hash) { continue }
+            if ((Get-ChumoHash $from) -eq (Get-ChumoHash $to)) { continue }
             $saved = Join-Path $backup $item
             [IO.Directory]::CreateDirectory((Split-Path -Parent $saved)) | Out-Null
             [IO.File]::Copy($to, $saved)
