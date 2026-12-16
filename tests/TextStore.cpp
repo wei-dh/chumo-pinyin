@@ -3,6 +3,7 @@
 #include "../native/Transport.h"
 #include <msctf.h>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #define CHECK(test) do { if (!(test)) { std::fprintf(stderr, "Line %d: %s failed\n", __LINE__, #test); return 1; } } while (0)
@@ -97,10 +98,14 @@ struct Store final : ITextStoreACP {
     STDMETHODIMP GetWnd(TsViewCookie, HWND *wnd) override { *wnd = nullptr; return S_OK; }
 };
 
-int main(int argc, char **) {
+bool ready() {
     for (int i = 0; i < 300 && !chumo::Available(); ++i) Sleep(50);
-    CHECK(chumo::Available());
-    if (argc > 1) {
+    return chumo::Available();
+}
+
+int main(int argc, char **argv) {
+    CHECK(ready());
+    if (argc == 2 && !strcmp(argv[1], "close")) {
         chumo::Reply reply;
         CHECK(chumo::Exchange(GetModuleHandleW(nullptr), nullptr, 258, {}, reply));
         return 0;
@@ -175,6 +180,31 @@ int main(int argc, char **) {
     eat = TRUE;
     OK(keys->OnTestKeyDown(ctx, VK_SPACE, 0, &eat));
     CHECK(!eat);
+    if (argc == 3 && !strcmp(argv[1], "upgrade")) {
+        // Keep the same apartment, input processor, document and focus. Only
+        // the isolated renderer exits. The runner launches its replacement.
+        chumo::Handle first{OpenProcess(SYNCHRONIZE, FALSE, strtoul(argv[2], nullptr, 10))};
+        chumo::Reply reply;
+        CHECK(first.value && chumo::Exchange(dll, nullptr, 258, {}, reply));
+        CHECK(WaitForSingleObject(first.value, 10000) == WAIT_OBJECT_0 && ready());
+        WCHAR path[MAX_PATH];
+        auto n = GetFullPathNameW(sizeof(void *) == 8 ? L"..\\2.0.0\\Chumo64.dll" :
+            L"..\\2.0.0\\Chumo32.dll", MAX_PATH, path, nullptr);
+        CHECK(n && n < MAX_PATH);
+        CHECK(SetEnvironmentVariableW(L"CHUMO_TEST_PREVIOUS", L""));
+        CHECK(SetEnvironmentVariableW(L"CHUMO_TEST_CURRENT", L"C:\\unrelated\\2.0.0\\Chumo64.dll"));
+        // This command always succeeds on the fixture. An unregistered peer
+        // must never receive it even with the correct executable basename.
+        CHECK(!chumo::Exchange(dll, nullptr, 258, {}, reply));
+        CHECK(SetEnvironmentVariableW(L"CHUMO_TEST_PREVIOUS", path));
+        const auto before = store.text;
+        CHECK(type("VCS ") && store.text == before + L"升级成功");
+        CHECK(SetEnvironmentVariableW(L"CHUMO_TEST_PREVIOUS", nullptr));
+        CHECK(SetEnvironmentVariableW(L"CHUMO_TEST_CURRENT", path));
+        CHECK(type("NIHAO 3") && store.text == before + L"升级成功你好世界");
+        CHECK(canUnload() == S_FALSE);
+        CHECK(chumo::Exchange(dll, nullptr, 258, {}, reply));
+    }
     OK(ime->Deactivate());
     keys->Release();
     ime->Release();

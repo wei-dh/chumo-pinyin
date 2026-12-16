@@ -46,6 +46,52 @@ inline bool Transfer(HANDLE pipe, bool writing, void *data, DWORD length) {
     return true;
 }
 
+#define CHUMO_CLS_KEY L"SOFTWARE\\Classes\\CLSID\\{042f8bc1-b3b2-4994-8f22-9ffba636c287}"
+constexpr WCHAR clsKey[] = CHUMO_CLS_KEY;
+constexpr WCHAR serverKey[] = CHUMO_CLS_KEY L"\\InprocServer32";
+#undef CHUMO_CLS_KEY
+constexpr WCHAR previous[] = L"PreviousProcessor";
+
+inline bool RegisteredProcessor(bool prior, WCHAR (&path)[MAX_PATH]) {
+#ifdef CHUMO_TEST
+    // Isolated .test pipe only. Never change the machine's COM registration.
+    DWORD n = GetEnvironmentVariableW(prior ? L"CHUMO_TEST_PREVIOUS" : L"CHUMO_TEST_CURRENT", path, MAX_PATH);
+    return n && n < MAX_PATH;
+#else
+    // Use the machine registration in this client's registry view, never
+    // HKCR (which also sees user overrides) or a user-writable setting.
+    DWORD bytes = sizeof(path);
+    return RegGetValueW(HKEY_LOCAL_MACHINE, serverKey, prior ? previous : nullptr,
+                        RRF_RT_REG_SZ, nullptr, path, &bytes) == ERROR_SUCCESS;
+#endif
+}
+
+// Return the length of the installation root, including its final separator.
+// Only a single numeric version directory may vary between the two binaries.
+inline size_t RootLength(const WCHAR *path, const WCHAR *file) {
+    const WCHAR *end = wcsrchr(path, L'\\');
+    if (!end || _wcsicmp(end + 1, file)) return 0;
+    const WCHAR *start = end;
+    for (int i = 0; i < 3; ++i) {
+        const WCHAR *part = start;
+        while (start != path && start[-1] >= L'0' && start[-1] <= L'9') --start;
+        if (start == path || start == part) return 0;
+        if (i == 2) return start[-1] == L'\\' ? size_t(start - path) : 0;
+        if (*--start != L'.') return 0;
+    }
+    return 0;
+}
+
+inline bool MatchesRegistration(const WCHAR *client, const WCHAR *image, bool prior) {
+    const WCHAR *dll = sizeof(void *) == 8 ? L"Chumo64.dll" : L"Chumo32.dll";
+    size_t root = RootLength(client, dll);
+    if (!root || root != RootLength(image, L"Chumo.exe") || _wcsnicmp(client, image, root)) return false;
+    WCHAR registered[MAX_PATH];
+    if (!RegisteredProcessor(prior, registered) || RootLength(registered, dll) != root) return false;
+    size_t directory = wcsrchr(image, L'\\') + 1 - image;
+    return _wcsnicmp(registered, image, directory) == 0;
+}
+
 inline bool OurHost(HANDLE pipe, HMODULE module) {
     ULONG pid;
     if (!GetNamedPipeServerProcessId(pipe, &pid)) return false;
@@ -55,9 +101,13 @@ inline bool OurHost(HANDLE pipe, HMODULE module) {
     if (!server.value || !QueryFullProcessImageNameW(server.value, 0, image, &length)) return false;
     DWORD n = GetModuleFileNameW(module, expected, MAX_PATH);
     if (!n || n >= MAX_PATH) return false;
-    WCHAR *end = wcsrchr(expected, L'\\');
-    if (!end || FAILED(StringCchCopyW(end+1, MAX_PATH-(end+1-expected), L"Chumo.exe"))) return false;
-    return _wcsicmp(expected, image) == 0;
+    const WCHAR *end = wcsrchr(expected, L'\\');
+    if (!end) return false;
+    size_t directory = end + 1 - expected;
+    if (!_wcsnicmp(expected, image, directory) && !_wcsicmp(image + directory, L"Chumo.exe")) return true;
+    // A process may keep this DLL for days. Recheck the actual pipe peer
+    // on each request, including during a switch or a failed update rollback.
+    return MatchesRegistration(expected, image, false) || MatchesRegistration(expected, image, true);
 }
 
 inline bool PipeName(WCHAR (&name)[96]) {

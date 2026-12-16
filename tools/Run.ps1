@@ -29,6 +29,10 @@ if ($Preview -or $CheckWindow -or $PrepareService) {
     $target = '/target:exe'
 }
 $runDir = Join-Path $ProjectRoot ".local\$runName"
+if ($TestTsf) {
+    $next = Join-Path $runDir '2.0.0'
+    $runDir = Join-Path $runDir '1.0.0'
+}
 $userDir = Join-Path $runDir 'profile'
 $shared = Join-Path $WeaselDir 'data'
 $exe = Join-Path $runDir 'Chumo.exe'
@@ -100,7 +104,11 @@ if ($PrepareService) {
         [IO.File]::Copy((Join-Path $runDir $item), (Join-Path $PrepareService $item), $true)
     }
     foreach ($item in 'Chumo32.dll', 'Chumo64.dll') {
-        [IO.File]::Copy((Join-Path $ProjectRoot "build\$item"), (Join-Path $PrepareService $item), $true)
+        $from = Join-Path $ProjectRoot "build\$item"
+        $to = Join-Path $PrepareService $item
+        # Retrying a staged update can encounter this DLL already in use.
+        if ((Test-Path -LiteralPath $to -PathType Leaf) -and (Get-ChumoHash $from) -eq (Get-ChumoHash $to)) { continue }
+        [IO.File]::Copy($from, $to, $true)
     }
     foreach ($item in $Payload) {
         $dest = Join-Path $PrepareService "src\$item"
@@ -121,13 +129,34 @@ if ($PrepareService) {
     Write-Host "试打窗口验证通过 $image"
     if ($TestTsf) {
         & (Join-Path $PSScriptRoot 'Native.ps1') -TestDirectory $runDir
-        $hostApp = Start-Process -FilePath $exe -WorkingDirectory $runDir -WindowStyle Hidden -PassThru -ArgumentList (
-            '"{0}" "{1}" --bridge-test' -f $shared, $userDir)
-        try {
-            foreach ($bits in 32,64) {
-                if ($bits -eq 64 -and ![Environment]::Is64BitOperatingSystem) { continue }
-                & (Join-Path $runDir "Test$bits.exe")
-                if ($LASTEXITCODE) { throw "TSF $bits 位测试失败" }
+        $nextProfile = Join-Path $next 'profile'
+        Copy-ChumoFiles $nextProfile
+        foreach ($file in 'Chumo.exe','rime.dll','Chumo32.dll','Chumo64.dll','Test32.exe') {
+            Copy-Item -LiteralPath (Join-Path $runDir $file) -Destination $next
+        }
+        foreach ($file in 'default.custom.yaml','chumo_pinyin.custom.yaml') {
+            Copy-Item -LiteralPath (Join-Path $userDir $file) -Destination $nextProfile
+        }
+        [IO.File]::WriteAllText((Join-Path $nextProfile 'chumo_private.txt'), "升级成功`tvcs`t100`n", $Utf8)
+        function Start-ChumoFixture([string]$Directory) {
+            Start-Process -FilePath (Join-Path $Directory 'Chumo.exe') -WorkingDirectory $Directory -WindowStyle Hidden -PassThru -ArgumentList (
+                '"{0}" "{1}\profile" --bridge-test' -f $shared, $Directory)
+        }
+        foreach ($bits in 32,64) {
+            if ($bits -eq 64 -and ![Environment]::Is64BitOperatingSystem) { continue }
+            $hostApp = Start-ChumoFixture $runDir
+            try {
+                $log = Join-Path $runDir "test$bits.log"
+                $client = Start-Process -FilePath (Join-Path $runDir "Test$bits.exe") -WorkingDirectory $runDir -WindowStyle Hidden -PassThru -RedirectStandardError $log -ArgumentList "upgrade $($hostApp.Id)"
+                while (!$client.HasExited -and !$hostApp.WaitForExit(100)) { }
+                if (!$hostApp.HasExited -or $hostApp.ExitCode) {
+                    throw "TSF $bits 位升级前测试失败 $([IO.File]::ReadAllText($log))"
+                }
+                $hostApp = Start-ChumoFixture $next
+                if (!$client.WaitForExit(30000) -or $client.ExitCode) {
+                    throw "TSF $bits 位升级后测试失败 $([IO.File]::ReadAllText($log))"
+                }
+                if (!$hostApp.WaitForExit(5000) -or $hostApp.ExitCode) { throw '测试服务未正常退出' }
                 foreach ($view in 'spelling', 'preview', 'panel', 'long', 'sentence') {
                     $actual = Join-Path $runDir "tsf-$view.png"
                     $expected = Join-Path $runDir "$view.png"
@@ -136,12 +165,15 @@ if ($PrepareService) {
                     }
                     [IO.File]::Move($actual, (Join-Path $runDir "tsf$bits-$view.png"))
                 }
-                Write-Host "TSF $bits 位全拼、联想、设置、长词分页和整句截图与试打完全一致。"
+                Write-Host "TSF $bits 位五种候选画面与试打一致。保持文档和组件打开，换版后使用新词库并完成全拼与联想。"
+            } finally {
+                if (!$hostApp.HasExited) {
+                    $close = Join-Path (Split-Path -Parent $hostApp.Path) 'Test32.exe'
+                    & $close close
+                    $null = $hostApp.WaitForExit(5000)
+                }
             }
-        } finally {
-            if (!$hostApp.HasExited) { & (Join-Path $runDir 'Test32.exe') close }
         }
-        if (!$hostApp.WaitForExit(5000) -or $hostApp.ExitCode) { throw '测试服务未正常退出' }
     }
 } elseif ($Preview) {
     Write-Host '正在启动初墨试打，首次构建词库需要几秒钟。'

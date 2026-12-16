@@ -1,4 +1,4 @@
-﻿param([string]$TestDirectory, [switch]$Fetch)
+﻿param([string]$TestDirectory, [switch]$Fetch, [switch]$PeerOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $sdk = 'llvm-mingw-20250910-ucrt-x86_64'
@@ -30,6 +30,11 @@ foreach ($bits in 32, 64) {
     $target = if ($bits -eq 32) { 'i686' } else { 'x86_64' }
     $cc = Join-Path $bin "$target-w64-mingw32-clang++.exe"
     if (!(Test-Path -LiteralPath $cc)) { throw '请先运行 tools\Native.ps1 -Fetch 获取编译器，或使用预编译发布包。' }
+    if ($PeerOnly) {
+        & $cc @flags -municode (Join-Path $root 'tests\Peer.cpp') -o (Join-Path $local "Peer$bits.exe") @libs
+        if ($LASTEXITCODE) { throw "编译 $bits 位服务验证工具失败" }
+        continue
+    }
     $dll = Join-Path $output "Chumo$bits.dll"
     & $cc @flags -shared (Join-Path $root 'native\Chumo.cpp') (Join-Path $root 'native\Chumo.def') '-Wl,--kill-at' -o $dll @libs
     if ($LASTEXITCODE) { throw "编译 $dll 失败" }

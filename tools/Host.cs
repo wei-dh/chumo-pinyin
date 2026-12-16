@@ -220,10 +220,13 @@ internal sealed partial class Preview
             using (var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + Pipe + ".quit"))
             using (var engine = new Engine(Path.Combine(home, "data"), profile))
             {
+                var bar = new Preview(engine, Preferences());
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-                timer.Tick += delegate { if (quit.WaitOne(0)) app.Shutdown(); };
+                // Wait for the current spelling to be committed or cancelled.
+                // Do not abandon an inline composition during a service update.
+                timer.Tick += delegate { if (bar.code.Length == 0 && quit.WaitOne(0)) app.Shutdown(); };
                 timer.Start();
-                new Preview(engine, Preferences()).Serve(app, false);
+                bar.Serve(app, false);
             }
         }
         return 0;
@@ -231,19 +234,24 @@ internal sealed partial class Preview
 
     static int StopService()
     {
-        EventWaitHandle stop;
-        if (EventWaitHandle.TryOpenExisting("Local\\" + Pipe + ".quit", out stop))
-            using (stop) stop.Set();
         // The previous version owns the same per-session pipe until the
         // dispatcher and Rime have both shut down. Do not race its shutdown.
+        EventWaitHandle stop = null;
         var elapsed = Stopwatch.StartNew();
-        while (elapsed.ElapsedMilliseconds < 10000)
+        try
         {
-            Mutex running;
-            if (!Mutex.TryOpenExisting("Local\\" + Pipe, out running)) return 0;
-            running.Dispose();
-            Thread.Sleep(100);
+            while (elapsed.ElapsedMilliseconds < 10000)
+            {
+                Mutex running;
+                if (!Mutex.TryOpenExisting("Local\\" + Pipe, out running)) return 0;
+                running.Dispose();
+                if (stop == null && EventWaitHandle.TryOpenExisting("Local\\" + Pipe + ".quit", out stop))
+                    stop.Set();
+                Thread.Sleep(100);
+            }
+            if (stop != null) stop.Reset(); // A timed-out update must not quit later.
+            return 1;
         }
-        return 1;
+        finally { if (stop != null) stop.Dispose(); }
     }
 }

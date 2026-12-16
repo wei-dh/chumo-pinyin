@@ -66,6 +66,8 @@ function Invoke-ChumoMachineAction {
         return
     }
     & (Join-Path $PSScriptRoot 'Run.ps1') -PrepareService $folder
+    $check = Start-Process -FilePath $exe -ArgumentList '--self-check' -WorkingDirectory $folder -WindowStyle Hidden -Wait -PassThru
+    if ($check.ExitCode) { throw '新版输入服务自检失败，未切换版本。' }
     $names = @(Get-ChildItem -LiteralPath $folder -Recurse -File | ForEach-Object {
         $_.FullName.Substring($folder.Length + 1)
     } | Where-Object { $_ -ne 'files.txt' })
@@ -83,6 +85,7 @@ function Invoke-ChumoMachineAction {
 }
 
 if ($Machine) { Invoke-ChumoMachineAction; return }
+. (Join-Path $PSScriptRoot 'Service.ps1')
 if (!$Remove) {
     if (!(Test-Path -LiteralPath (Join-Path $ProjectRoot 'build\Chumo64.dll'))) {
         throw '请下载完整的初墨拼音 ZIP，或从源码运行 tools\Native.ps1 构建组件。'
@@ -90,17 +93,13 @@ if (!$Remove) {
     if (!(Test-Path -LiteralPath (Join-Path $ProjectRoot '.local\weasel\rime.dll'))) { $null = Find-Weasel }
     Write-Host "即将安装初墨拼音 $version，保留其他输入法和当前默认选择。"
 }
-function Stop-ChumoHost {
-    $stop = Start-Process -FilePath $exe -ArgumentList '--stop' -WindowStyle Hidden -Wait -PassThru
-    if ($stop.ExitCode) { throw '初墨后台服务尚未退出。请重新登录 Windows，再运行本脚本。' }
-}
-if ($Remove -and (Test-Path -LiteralPath $exe -PathType Leaf)) { Stop-ChumoHost }
+if ($Remove -and (Test-Path -LiteralPath $exe -PathType Leaf)) { Stop-ChumoHost $exe }
 if ($admin) { Invoke-ChumoMachineAction }
 else {
     $arguments = '-NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File "{0}" -Machine' -f $PSCommandPath
     if ($Remove) { $arguments += ' -Remove' }
     $adminTask = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -WindowStyle Hidden -ArgumentList $arguments -PassThru -Wait
-    if ($adminTask.ExitCode) { throw '系统注册操作失败。请确认小狼毫版本为 0.17.4，并在关闭正在使用初墨的程序后重试。' }
+    if ($adminTask.ExitCode) { throw '系统注册操作失败。请确认小狼毫版本为 0.17.4，并检查安装权限。' }
 }
 
 # Update only the calling user's Chinese input list, outside the elevated step.
@@ -130,8 +129,25 @@ $link.TargetPath = $exe
 $link.Arguments = '--service'
 $link.WorkingDirectory = $folder
 $link.Save()
-# Use the newly installed binary to signal the old service for this user only.
-Stop-ChumoHost
-$service = Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList '--service' -WindowStyle Hidden -PassThru
-if ($service.WaitForExit(1000) -and $service.ExitCode) { throw '输入服务启动失败。' }
-Write-Host '请等词库初始化后按 Win + 空格选择「初墨拼音」。下次登录后从开始菜单打开「初墨拼音」。'
+$previous = Get-ChumoPreviousHost $base
+$running = Get-ChumoRunningHost
+# One-time migration. The 0.5.2 host already implements this version's input
+# features, but its clients cannot follow a change of executable directory.
+if ($version -eq '0.6.0' -and $running -eq (Join-Path $base '0.5.2\Chumo.exe')) {
+    if ($running -ne $previous) { throw '32 位和 64 位旧服务登记不一致，已保留正在使用的服务。' }
+    Write-Host '新版组件已注册。当前会话沿用 0.5.2 服务，保持已有窗口可用。下次登录后从开始菜单打开「初墨拼音」。'
+    return
+}
+Stop-ChumoHost $exe
+try {
+    Start-ChumoHost $exe
+} catch {
+    $failure = $_
+    if ($previous -and $running -eq $previous -and !(Get-ChumoRunningHost)) {
+        Stop-ChumoHost $exe
+        Start-ChumoHost $previous
+        Write-Warning '新版服务启动失败，已恢复上一版输入服务。'
+    }
+    throw $failure
+}
+Write-Host '初墨拼音已就绪。按 Win + 空格选择「初墨拼音」。下次登录后从开始菜单打开「初墨拼音」。'

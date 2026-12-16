@@ -11,7 +11,6 @@ LONG objects;
 constexpr GUID tip = {0x042f8bc1,0xb3b2,0x4994,{0x8f,0x22,0x9f,0xfb,0xa6,0x36,0xc2,0x87}};
 constexpr GUID profile = {0xc1682561,0xee85,0x40e7,{0xbf,0xea,0x33,0xdd,0x93,0x31,0x19,0x3b}};
 constexpr WCHAR className[] = L"Chumo.Tsf.042f8bc1";
-constexpr WCHAR clsKey[] = L"SOFTWARE\\Classes\\CLSID\\{042f8bc1-b3b2-4994-8f22-9ffba636c287}";
 
 template<class T> struct Ptr {
     T *p = nullptr;
@@ -396,17 +395,23 @@ HRESULT profileRegistration(bool install) {
         profiles->RemoveLanguageProfile(tip, 0x0804, profile);
         profiles->Unregister(tip);
         categories->UnregisterCategory(tip, GUID_TFCAT_TIP_KEYBOARD, tip);
-        LSTATUS error = RegDeleteTreeW(HKEY_LOCAL_MACHINE, clsKey);
+        LSTATUS error = RegDeleteTreeW(HKEY_LOCAL_MACHINE, chumo::clsKey);
         return error == ERROR_FILE_NOT_FOUND ? S_OK : HRESULT_FROM_WIN32(error);
     }
     WCHAR path[MAX_PATH]{};
     DWORD length = GetModuleFileNameW(module, path, MAX_PATH);
     if (!length || length >= MAX_PATH) return E_FAIL;
     HKEY root;
-    LSTATUS error = RegCreateKeyExW(HKEY_LOCAL_MACHINE, clsKey, 0, nullptr, 0, KEY_WRITE, nullptr, &root, nullptr);
+    LSTATUS error = RegCreateKeyExW(HKEY_LOCAL_MACHINE, chumo::clsKey, 0, nullptr, 0, KEY_WRITE, nullptr, &root, nullptr);
     if (error) return HRESULT_FROM_WIN32(error);
     constexpr WCHAR label[] = L"初墨拼音", threading[] = L"Apartment";
     error = RegSetKeyValueW(root, nullptr, nullptr, REG_SZ, label, sizeof(label));
+    // Keep exactly one fallback for the service that is still running while
+    // setup stages the new version. Re-registering must not erase it.
+    WCHAR old[MAX_PATH];
+    if (!error && chumo::RegisteredProcessor(false, old) && _wcsicmp(path, old))
+        error = RegSetKeyValueW(root, L"InprocServer32", chumo::previous, REG_SZ,
+                                old, DWORD((wcslen(old)+1)*sizeof(WCHAR)));
     if (!error) error = RegSetKeyValueW(root, L"InprocServer32", nullptr, REG_SZ, path, (length+1)*sizeof(WCHAR));
     if (!error) error = RegSetKeyValueW(root, L"InprocServer32", L"ThreadingModel", REG_SZ, threading, sizeof(threading));
     RegCloseKey(root);
