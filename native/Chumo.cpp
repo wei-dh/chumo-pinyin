@@ -101,6 +101,9 @@ int command(WPARAM key, DWORD state) {
     if (key == VK_OEM_PERIOD) return '.';
     if (key == VK_OEM_1) return ';';
     if (!state) return 0;
+    // Some applications suppress Enter as soon as TestKeyDown claims it,
+    // even when OnKeyDown later declines it. Only typed pinyin uses Enter.
+    if (key == VK_RETURN && !(state & chumo::spelling)) return 0;
     if (key >= VK_NUMPAD1 && key <= VK_NUMPAD5) return int(key - VK_NUMPAD1 + '1');
     if (key == VK_OEM_7) return '\'';
     if (key == VK_OEM_PLUS || key == VK_NEXT) return '=';

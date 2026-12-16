@@ -217,6 +217,8 @@ internal sealed partial class Preview
         Require(trans.Value == 35 && fontPx.SelectedIndex == 12 && numbers.IsChecked == false, "偏好未保存");
         ((Button)words.Children[2]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Require(editor.Text == "你好世界", "联想追加失败");
+        Require(showingNext && !EditorKey(Key.Return, ModifierKeys.None) && State == 0 &&
+            editor.Text == "你好世界", "联想时回车应收起候选并交给编辑器");
         TypeCode("wo");
         for (int i=0; i<4; i++) Feed(32);
         Require(editor.Text == "你好世界我想去吃饭", "连续联想失败");

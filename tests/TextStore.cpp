@@ -151,6 +151,11 @@ int main(int argc, char **) {
     CHECK(store.text == L"ni'hao");
     CHECK(type(" ") && store.text == L"你好");
     CHECK(type("3") && store.text == L"你好世界");
+    BOOL eat = TRUE;
+    OK(keys->OnTestKeyDown(ctx, VK_RETURN, 0, &eat));
+    CHECK(!eat && store.text == L"你好世界");
+    OK(keys->OnTestKeyDown(ctx, VK_SPACE, 0, &eat));
+    CHECK(!eat);
     keys->OnSetFocus(FALSE);
     store.selection = {2, 4, {TS_AE_END, FALSE}};
     CHECK(type("SHURUFA") && store.text == L"你好世界");
@@ -167,7 +172,7 @@ int main(int argc, char **) {
     CHECK(store.text.find(L"明天上午我们一起去图书馆") == 8);
     CHECK(store.text != L"你好输入法abc明天上午我们一起去图书馆学习吧");
     keys->OnSetFocus(FALSE);
-    BOOL eat = TRUE;
+    eat = TRUE;
     OK(keys->OnTestKeyDown(ctx, VK_SPACE, 0, &eat));
     CHECK(!eat);
     OK(ime->Deactivate());
