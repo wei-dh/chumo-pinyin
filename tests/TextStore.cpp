@@ -1,0 +1,177 @@
+// Run the actual Windows TSF document and edit sessions in our own process.
+// Only the application's plain-text buffer is a fixture. No TIP registration.
+#include "../native/Transport.h"
+#include <msctf.h>
+#include <cstdio>
+#include <string>
+
+#define CHECK(test) do { if (!(test)) { std::fprintf(stderr, "Line %d: %s failed\n", __LINE__, #test); return 1; } } while (0)
+#define OK(call) do { HRESULT hr = (call); if (FAILED(hr)) { std::fprintf(stderr, "Line %d: %s: 0x%08lx\n", __LINE__, #call, hr); return 1; } } while (0)
+
+struct Store final : ITextStoreACP {
+    LONG refs = 1;
+    ITextStoreACPSink *sink = nullptr;
+    TS_SELECTION_ACP selection{0, 0, {TS_AE_END, FALSE}};
+    std::wstring text;
+    STDMETHODIMP QueryInterface(REFIID iid, void **out) override {
+        *out = nullptr;
+        if (iid != IID_IUnknown && iid != __uuidof(ITextStoreACP)) return E_NOINTERFACE;
+        *out = static_cast<ITextStoreACP *>(this);
+        AddRef();
+        return S_OK;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return ++refs; }
+    STDMETHODIMP_(ULONG) Release() override { return --refs; }
+    STDMETHODIMP AdviseSink(REFIID iid, IUnknown *p, DWORD) override {
+        if (sink) sink->Release();
+        return p->QueryInterface(iid, reinterpret_cast<void **>(&sink));
+    }
+    STDMETHODIMP UnadviseSink(IUnknown *) override {
+        if (sink) sink->Release();
+        sink = nullptr;
+        return S_OK;
+    }
+    STDMETHODIMP RequestLock(DWORD flags, HRESULT *result) override {
+        if (!sink) return E_FAIL;
+        *result = sink->OnLockGranted(flags);
+        return S_OK;
+    }
+    STDMETHODIMP GetStatus(TS_STATUS *status) override { *status = {0, TS_SS_NOHIDDENTEXT}; return S_OK; }
+    STDMETHODIMP QueryInsert(LONG a, LONG b, ULONG, LONG *start, LONG *end) override {
+        *start = a; *end = b; return S_OK;
+    }
+    STDMETHODIMP GetSelection(ULONG, ULONG count, TS_SELECTION_ACP *sel, ULONG *got) override {
+        *got = count ? 1 : 0;
+        if (count) *sel = selection;
+        return S_OK;
+    }
+    STDMETHODIMP SetSelection(ULONG count, const TS_SELECTION_ACP *sel) override {
+        if (count) selection = *sel;
+        return S_OK;
+    }
+    STDMETHODIMP GetText(LONG a, LONG b, WCHAR *buf, ULONG size, ULONG *read,
+                         TS_RUNINFO *runs, ULONG count, ULONG *used, LONG *next) override {
+        if (b < 0) b = LONG(text.size());
+        if (a < 0 || a > b || b > LONG(text.size())) return E_INVALIDARG;
+        ULONG length = b-a;
+        if (size && length > size) length = size;
+        if (size) text.copy(buf, length, a);
+        if (read) *read = size ? length : 0;
+        if (used) *used = count ? 1 : 0;
+        if (count) runs[0] = {length, TS_RT_PLAIN};
+        *next = a + length;
+        return S_OK;
+    }
+    STDMETHODIMP SetText(DWORD, LONG a, LONG b, const WCHAR *buf, ULONG n, TS_TEXTCHANGE *change) override {
+        if (a < 0 || a > b || b > LONG(text.size())) return E_INVALIDARG;
+        text.replace(a, b-a, buf, n);
+        if (change) *change = {a, b, a+LONG(n)};
+        selection.acpStart = selection.acpEnd = a+n;
+        return S_OK;
+    }
+    STDMETHODIMP InsertTextAtSelection(DWORD flags, const WCHAR *buf, ULONG n,
+                                      LONG *a, LONG *b, TS_TEXTCHANGE *change) override {
+        LONG start = selection.acpStart, end = selection.acpEnd;
+        if (a) *a = start;
+        if (b) *b = (flags & TS_IAS_QUERYONLY) ? end : start+LONG(n);
+        if (flags & TS_IAS_QUERYONLY) return S_OK;
+        return SetText(0, start, end, buf, n, change);
+    }
+    STDMETHODIMP GetFormattedText(LONG, LONG, IDataObject **) override { return E_NOTIMPL; }
+    STDMETHODIMP GetEmbedded(LONG, REFGUID, REFIID, IUnknown **) override { return E_NOTIMPL; }
+    STDMETHODIMP QueryInsertEmbedded(const GUID *, const FORMATETC *, BOOL *) override { return E_NOTIMPL; }
+    STDMETHODIMP InsertEmbedded(DWORD, LONG, LONG, IDataObject *, TS_TEXTCHANGE *) override { return E_NOTIMPL; }
+    STDMETHODIMP InsertEmbeddedAtSelection(DWORD, IDataObject *, LONG *, LONG *, TS_TEXTCHANGE *) override { return E_NOTIMPL; }
+    STDMETHODIMP RequestSupportedAttrs(DWORD, ULONG, const TS_ATTRID *) override { return S_OK; }
+    STDMETHODIMP RequestAttrsAtPosition(LONG, ULONG, const TS_ATTRID *, DWORD) override { return S_OK; }
+    STDMETHODIMP RequestAttrsTransitioningAtPosition(LONG, ULONG, const TS_ATTRID *, DWORD) override { return S_OK; }
+    STDMETHODIMP FindNextAttrTransition(LONG, LONG, ULONG, const TS_ATTRID *, DWORD, LONG *, BOOL *, LONG *) override { return E_NOTIMPL; }
+    STDMETHODIMP RetrieveRequestedAttrs(ULONG, TS_ATTRVAL *, ULONG *got) override { *got = 0; return S_OK; }
+    STDMETHODIMP GetEndACP(LONG *end) override { *end = LONG(text.size()); return S_OK; }
+    STDMETHODIMP GetActiveView(TsViewCookie *view) override { *view = 1; return S_OK; }
+    STDMETHODIMP GetACPFromPoint(TsViewCookie, const POINT *, DWORD, LONG *) override { return E_NOTIMPL; }
+    STDMETHODIMP GetTextExt(TsViewCookie, LONG, LONG, RECT *rect, BOOL *clip) override {
+        *rect = {90, 60, 91, 82}; *clip = FALSE; return S_OK;
+    }
+    STDMETHODIMP GetScreenExt(TsViewCookie, RECT *rect) override { *rect = {0,0,960,540}; return S_OK; }
+    STDMETHODIMP GetWnd(TsViewCookie, HWND *wnd) override { *wnd = nullptr; return S_OK; }
+};
+
+int main(int argc, char **) {
+    for (int i = 0; i < 300 && !chumo::Available(); ++i) Sleep(50);
+    CHECK(chumo::Available());
+    if (argc > 1) {
+        chumo::Reply reply;
+        CHECK(chumo::Exchange(GetModuleHandleW(nullptr), nullptr, 258, {}, reply));
+        return 0;
+    }
+    const GUID tip = {0x042f8bc1,0xb3b2,0x4994,{0x8f,0x22,0x9f,0xfb,0xa6,0x36,0xc2,0x87}};
+    OK(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+    auto dll = LoadLibraryW(sizeof(void *) == 8 ? L"Chumo64.dll" : L"Chumo32.dll");
+    CHECK(dll);
+    auto factory = reinterpret_cast<decltype(&DllGetClassObject)>(GetProcAddress(dll, "DllGetClassObject"));
+    auto canUnload = reinterpret_cast<decltype(&DllCanUnloadNow)>(GetProcAddress(dll, "DllCanUnloadNow"));
+    CHECK(factory && canUnload && canUnload() == S_OK);
+    IClassFactory *create;
+    OK(factory(tip, IID_PPV_ARGS(&create)));
+    ITfTextInputProcessor *ime;
+    OK(create->CreateInstance(nullptr, IID_PPV_ARGS(&ime)));
+    create->Release();
+    ITfKeyEventSink *keys;
+    OK(ime->QueryInterface(IID_PPV_ARGS(&keys)));
+    ITfThreadMgr *mgr;
+    OK(CoCreateInstance(CLSID_TF_ThreadMgr, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&mgr)));
+    TfClientId app, client;
+    OK(mgr->Activate(&app));
+    ITfClientId *ids;
+    OK(mgr->QueryInterface(IID_PPV_ARGS(&ids)));
+    OK(ids->GetClientId(tip, &client));
+    ids->Release();
+    ITfDocumentMgr *doc;
+    OK(mgr->CreateDocumentMgr(&doc));
+    Store store;
+    ITfContext *ctx;
+    TfEditCookie edit;
+    OK(doc->CreateContext(app, 0, &store, &ctx, &edit));
+    OK(doc->Push(ctx));
+    OK(mgr->SetFocus(doc));
+    OK(ime->Activate(mgr, client));
+    CHECK(canUnload() == S_FALSE);
+    auto type = [&](const char *input) {
+        for (; *input; ++input) {
+            BOOL eat = FALSE;
+            keys->OnTestKeyDown(ctx, *input, 0, &eat);
+            if (!eat) { std::fprintf(stderr, "TestKeyDown %d\n", *input); return false; }
+            keys->OnKeyDown(ctx, *input, 0, &eat);
+            if (!eat) { std::fprintf(stderr, "KeyDown %d\n", *input); return false; }
+        }
+        return true;
+    };
+    CHECK(type("NIHAO"));
+    CHECK(store.text.empty());
+    CHECK(type(" ") && store.text == L"你好");
+    CHECK(type("3") && store.text == L"你好世界");
+    keys->OnSetFocus(FALSE);
+    store.selection = {2, 4, {TS_AE_END, FALSE}};
+    CHECK(type("SHURUFA1") && store.text == L"你好输入法");
+    CHECK(type("ABC\r") && store.text == L"你好输入法abc");
+    CHECK(type("NI"));
+    keys->OnSetFocus(FALSE);
+    BOOL eat = TRUE;
+    OK(keys->OnTestKeyDown(ctx, VK_SPACE, 0, &eat));
+    CHECK(!eat);
+    OK(ime->Deactivate());
+    keys->Release();
+    ime->Release();
+    OK(mgr->SetFocus(nullptr));
+    doc->Pop(TF_POPF_ALL);
+    ctx->Release();
+    doc->Release();
+    mgr->Deactivate();
+    mgr->Release();
+    CHECK(canUnload() == S_OK);
+    FreeLibrary(dll);
+    CoUninitialize();
+    std::printf("Windows TSF %u-bit document, composition, prediction, replacement and focus passed.\n",
+        unsigned(sizeof(void *) * 8));
+}

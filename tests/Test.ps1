@@ -78,4 +78,13 @@ Write-Host '外观转换和用户配置保护检查通过。'
 
 $runner = Join-Path $ProjectRoot 'tools\Run.ps1'
 & $runner -WeaselDir $WeaselDir
-& $runner -WeaselDir $WeaselDir -CheckWindow
+& $runner -WeaselDir $WeaselDir -TestTsf
+$staging = Join-Path $profilePath '初墨安装文件'
+& $runner -WeaselDir $WeaselDir -PrepareService $staging
+foreach ($item in 'Chumo.exe', 'Chumo32.dll', 'Chumo64.dll', 'rime.dll', 'data\luna_pinyin_simp.schema.yaml', 'src\lua\chumo_model.lua') {
+    if (!(Test-Path -LiteralPath (Join-Path $staging $item) -PathType Leaf)) { throw "安装文件不完整 $item" }
+}
+if (Test-Path -LiteralPath (Join-Path $staging 'src\chumo_private.txt')) { throw '检测到私人短语' }
+$check = Start-Process -FilePath (Join-Path $staging 'Chumo.exe') -ArgumentList '--self-check' -WindowStyle Hidden -Wait -PassThru
+if ($check.ExitCode) { throw '发布版输入服务自检失败' }
+Write-Host '发布版输入服务自检通过。'

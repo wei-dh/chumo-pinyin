@@ -22,6 +22,34 @@ internal static class DesktopGlass
     static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
     [DllImport("gdi32.dll")]
     static extern bool DeleteObject(IntPtr obj);
+    [DllImport("user32.dll")]
+    static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll")]
+    static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+
+    public static void NoActivate(Window window)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | 0x08000000 | 0x80);
+    }
+
+    public static void Position(Window window, Point caret)
+    {
+        // WPF does not attach a hidden Window to its visual tree until Show.
+        // Use its native presentation source for the first placement.
+        var handle = new WindowInteropHelper(window).EnsureHandle();
+        var scale = HwndSource.FromHwnd(handle).CompositionTarget.TransformFromDevice;
+        var area = Forms.Screen.FromPoint(new System.Drawing.Point((int)caret.X, (int)caret.Y)).WorkingArea;
+        window.Left = caret.X * scale.M11;
+        window.Top = caret.Y * scale.M22 + 5;
+        if (!window.IsVisible) window.Show();
+        window.UpdateLayout();
+        window.Left = Math.Max(area.Left * scale.M11, Math.Min(caret.X * scale.M11 - 9,
+            area.Right * scale.M11 - window.ActualWidth));
+        double below = caret.Y * scale.M22 + 5;
+        window.Top = below + window.ActualHeight <= area.Bottom * scale.M22
+            ? below : Math.Max(area.Top * scale.M22, below - window.ActualHeight - 36);
+    }
 
     public static void Apply(Window window, int effect, bool dark)
     {

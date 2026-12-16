@@ -18,7 +18,9 @@ foreach ($type in 'schema', 'dict') {
 $files = @(
     'README.md', 'CHANGELOG.md', 'VERSION', 'install.cmd', 'preview.cmd', 'docs\preview.png', 'docs\panel.png',
     'tools\Files.ps1', 'tools\Install.ps1', 'tools\Run.ps1', 'tools\Preview.cs', 'tools\Engine.cs',
-    'tools\Bar.xaml', 'tools\DesktopGlass.cs'
+    'tools\Bar.xaml', 'tools\DesktopGlass.cs', 'tools\Editor.cs', 'tools\Editor.xaml', 'tools\Host.cs',
+    'tools\Windows.ps1', 'install-weasel.cmd', 'uninstall.cmd', 'docs\spelling.png',
+    'build\Chumo32.dll', 'build\Chumo64.dll'
 )
 $files += $Payload | ForEach-Object { "src\$_" }
 $dist = Join-Path $ProjectRoot 'dist'

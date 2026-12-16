@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   check:
-    name: Test Weasel and build
+    name: Test Rime, editor and Windows TSF
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -29,9 +29,16 @@ jobs:
           if ((Get-FileHash -LiteralPath $archive).Hash -ne $sha) { throw 'Weasel SHA-256 mismatch' }
           7z x -y '-o.local\weasel' $archive 'rime.dll' 'data\*'
           if ($LASTEXITCODE) { throw 'Cannot extract Weasel' }
-      - name: Test dictionary, upgrades, Rime and preview
+      - name: Build both Windows input processors
+        shell: pwsh
+        run: .\tools\Native.ps1 -Fetch
+      - name: Test dictionary, upgrades, editor and TSF documents
         shell: powershell
         run: .\tests\Test.ps1
+      - name: Verify registration on the disposable Windows runner
+        if: github.event_name == 'push'
+        shell: powershell
+        run: .\tests\Registration.ps1
       - name: Build Windows package
         shell: powershell
         run: .\tools\Build.ps1
@@ -41,13 +48,16 @@ jobs:
     needs: check
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Build both Windows input processors
+        shell: pwsh
+        run: .\tools\Native.ps1 -Fetch
       - name: Check tag and package
         shell: powershell
         run: .\tools\Build.ps1 -Tag $env:GITHUB_REF_NAME

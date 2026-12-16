@@ -4,8 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-// Preview and tests use the same x86 rime.dll as Weasel 0.17.4.
-// Only the active preview receives keys. No Windows input hooks are installed.
+// The editor and Windows input service use the same x86 Rime API.
 internal sealed class Engine : IDisposable
 {
     [StructLayout(LayoutKind.Sequential)]

@@ -9,8 +9,8 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using Microsoft.Win32;
 
-// Only the active window receives text. Nothing is written to the clipboard
-// until the user explicitly requests a copy.
+// The standalone editor and the installed Windows text service share this
+// controller, the Rime session, the non-activating window and all its actions.
 internal sealed partial class Preview
 {
     readonly Window window;
@@ -22,11 +22,13 @@ internal sealed partial class Preview
     readonly CheckBox prediction, numbers;
     readonly ComboBox theme, frost, typeface, fontPx;
     readonly Slider trans;
-    readonly TextBox output;
-    readonly Button gear, copy;
+    readonly Button gear;
     readonly string[] faces = { "Microsoft YaHei UI", "SimHei", "KaiTi", "SimSun" };
     string code = "";
-    bool showingNext, sample, loaded;
+    bool showingNext, loaded;
+    Action<string> insert;
+    Action refresh;
+    Action<int> clicked;
     string lastSaved;
 
     T Get<T>(string name) where T : FrameworkElement { return (T)window.FindName(name); }
@@ -52,9 +54,7 @@ internal sealed partial class Preview
         spelling = Get<TextBlock>("Spelling");
         prediction = Get<CheckBox>("Prediction");
         numbers = Get<CheckBox>("Numbers");
-        output = Get<TextBox>("Output");
         gear = Get<Button>("Gear");
-        copy = Get<Button>("Copy");
         trans = Get<Slider>("Trans");
         frost = List("Frost", "关闭", "柔和", "浓郁");
         theme = List("Theme", "跟随系统", "浅色", "深色");
@@ -63,22 +63,9 @@ internal sealed partial class Preview
         for (int n = 16; n <= 28; ++n) fontPx.Items.Add(n + " px");
         ReadSettings();
         lastSaved = Settings();
-        var examples = List("Examples", "试打示例", "nihao", "wo", "jintian", "xiexie", "shurufa", "vrq", "vsd");
-        examples.SelectionChanged += delegate {
-            if (examples.SelectedIndex <= 0) return;
-            string example = examples.SelectedItem.ToString();
-            examples.SelectedIndex = 0;
-            ShowPanel(false);
-            SetCode(example);
-        };
         gear.Click += delegate { ShowPanel(!Open); };
-        copy.Click += delegate { CopyResult(); };
-        Get<Button>("Clear").Click += delegate { output.Clear(); SetCode(""); };
-        Get<Button>("Quit").Click += delegate { window.Close(); };
-        output.TextChanged += delegate { copy.Content = "复制"; };
         prediction.Click += delegate {
             ime.PredictionEnabled = prediction.IsChecked == true;
-            if (ime.PredictionEnabled && code.Length == 0 && output.Text.Length == 0) Seed();
             ShowWords();
         };
         numbers.Click += delegate { ShowWords(); };
@@ -87,44 +74,13 @@ internal sealed partial class Preview
         theme.SelectionChanged += delegate { Look(); };
         typeface.SelectionChanged += delegate { ShowWords(); };
         fontPx.SelectionChanged += delegate { ShowWords(); };
-        window.PreviewKeyDown += KeyPressed;
-        window.PreviewTextInput += delegate(object sender, TextCompositionEventArgs e) {
-            if (Open || e.Text.Length != 1 || Keyboard.Modifiers.HasFlag(ModifierKeys.Control)
-                || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) return;
-            char c = Char.ToLowerInvariant(e.Text[0]);
-            if ((c >= 'a' && c <= 'z') || c == '\'')
-            {
-                if (code.Length < 64) SetCode(code + c);
-            }
-            else if (",.?!:;".IndexOf(c) >= 0 && code.Length == 0)
-            {
-                if (sample) SetCode("");
-                Commit(ime.Key(c));
-            }
-            else return;
-            e.Handled = true;
-        };
-        window.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) {
-            if (!Open && e.LeftButton == MouseButtonState.Pressed) window.DragMove();
-        };
-        window.SourceInitialized += delegate { loaded = true; Look(); };
-        window.ContentRendered += delegate { window.Focus(); };
+        window.SourceInitialized += delegate { loaded = true; DesktopGlass.NoActivate(window); Look(); };
         window.SizeChanged += delegate {
             if (loaded) { DesktopGlass.Round(window); DesktopGlass.KeepVisible(window); }
         };
         window.Closed += delegate { WriteSettings(); };
         Look();
-        if (ime.PredictionEnabled) Seed();
         ShowWords();
-    }
-
-    // Offer the sample without pre-filling the user's result.
-    void Seed()
-    {
-        SetCode("nihao");
-        sample = ime.Key(' ') == "你好";
-        code = "";
-        if (!sample) ime.Clear();
     }
 
     bool Open { get { return panel.Visibility == Visibility.Visible; } }
@@ -204,24 +160,11 @@ internal sealed partial class Preview
         panel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         gear.Background = open ? (Brush)window.Resources["Wash"] : Brushes.Transparent;
         if (!open) WriteSettings();
-        if (loaded)
-        {
-            window.UpdateLayout();
-            DesktopGlass.KeepVisible(window);
-            if (open) trans.Focus(); else Keyboard.Focus(window);
-        }
-    }
-
-    void CopyResult()
-    {
-        if (output.Text.Length == 0) return;
-        try { Clipboard.SetText(output.Text); copy.Content = "已复制"; }
-        catch (System.Runtime.InteropServices.ExternalException) { copy.Content = "请重试"; }
+        if (refresh != null) refresh();
     }
 
     void SetCode(string value)
     {
-        sample = false;
         code = value;
         ime.Clear();
         foreach (char c in code) ime.Key(c);
@@ -232,12 +175,11 @@ internal sealed partial class Preview
     {
         string[] list = ime.Candidates();
         showingNext = code.Length == 0 && list.Length != 0;
-        if (!showingNext) sample = false;
         spelling.Visibility = code.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         spelling.Text = code.Length > 12 ? "…" + code.Substring(code.Length - 11) : code;
         spelling.ToolTip = code;
         idle.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        idle.Text = code.Length > 0 ? "没有候选" : output.Text.Length == 0 ? "输入拼音" : output.Text;
+        idle.Text = code.Length > 0 ? "没有候选" : "";
         words.Children.Clear();
         words.ColumnDefinitions.Clear();
         if (list.Length == 0) return;
@@ -250,7 +192,7 @@ internal sealed partial class Preview
             words.ColumnDefinitions.Add(new ColumnDefinition());
             var button = new Button { Padding = new Thickness(0), Focusable = false };
             AutomationProperties.SetName(button, (i + 1) + " " + list[i]);
-            button.Click += delegate { Choose(index); };
+            button.Click += delegate { if (clicked != null) clicked(index); else Feed('1' + index); };
             var cell = new Grid();
             var content = new StackPanel { Orientation = Orientation.Horizontal,
                 VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
@@ -282,62 +224,81 @@ internal sealed partial class Preview
         }
     }
 
-    void Choose(int index)
+    const int Options = 256;
+    int State { get { return (code.Length > 0 ? 1 : showingNext ? 2 : 0) | (Open ? 4 : 0); } }
+
+    void Reset()
     {
-        if (index < 0 || index >= words.Children.Count) return;
-        string text = ime.Key('1' + index);
-        if (sample && text.Length > 0) output.AppendText("你好");
-        Commit(text);
+        if (Open) ShowPanel(false);
+        SetCode("");
+        if (window.IsVisible) window.Hide();
     }
 
-    void Commit(string text)
+    // A key is consumed only when the active input method actually uses it.
+    // Ordinary editing, including Ctrl+C/V and selection, stays with the target.
+    bool Feed(int key)
     {
-        if (text.Length > 0)
+        if (key == Options) { ShowPanel(!Open); return true; }
+        if (Open) { ShowPanel(false); if (key == 27) return true; }
+        bool handled = true;
+        string result = "";
+        if ((key >= 'a' && key <= 'z') || (key == '\'' && code.Length != 0))
         {
-            sample = false;
-            output.AppendText(text);
-            output.ScrollToEnd();
+            if (code.Length >= 64) return true;
+            result = ime.Key(key);
+            if (ime.Handled && result.Length == 0) code += (char)key;
+            handled = ime.Handled;
+        }
+        else if (key == 27 || (key == 8 && showingNext) || (key == 13 && showingNext))
+        {
+            handled = State != 0 && key != 13;
+            ime.Clear();
             code = "";
         }
+        else if (key == 8 && code.Length != 0)
+        {
+            SetCode(code.Substring(0, code.Length - 1));
+        }
+        else if (key == 13 && code.Length != 0)
+        {
+            result = code;
+            ime.Clear();
+        }
+        else if (words.Children.Count != 0 &&
+                 (key == ' ' || (key >= '1' && key < '1' + words.Children.Count)))
+        {
+            result = ime.Key(key);
+            handled = ime.Handled;
+        }
+        else if ((key == '=' || key == '-') && code.Length > 0)
+            result = ime.Key(key);
+        else if (key > 0 && key < 128 && ",.?!:;".IndexOf((char)key) >= 0)
+        {
+            if (code.Length > 0)
+            {
+                result = words.Children.Count == 0 ? code : ime.Key(' ');
+                if (result.Length == 0) result = code;
+                ime.Clear();
+            }
+            string punctuation = ime.Key(key);
+            if (punctuation.Length == 0) { ime.Clear(); punctuation = ((char)key).ToString(); }
+            result += punctuation;
+        }
+        else { Reset(); return false; }
+        if (result.Length > 0)
+        {
+            code = "";
+            insert(result);
+        }
         ShowWords();
+        if (refresh != null) refresh();
+        return handled;
     }
 
-    void KeyPressed(object sender, KeyEventArgs e)
+    void Place(Point caret)
     {
-        e.Handled = Handle(e.Key, Keyboard.Modifiers);
-    }
-
-    bool Handle(Key key, ModifierKeys modifiers = ModifierKeys.None)
-    {
-        if (modifiers == ModifierKeys.Control && key == Key.OemComma) ShowPanel(!Open);
-        else if (key == Key.Escape && Open) ShowPanel(false);
-        else if (Open) return false;
-        else if (modifiers == ModifierKeys.Control && key == Key.C) CopyResult();
-        else if (modifiers != ModifierKeys.None) return false;
-        else if (key == Key.Escape || (showingNext && (key == Key.Back || key == Key.Return))) SetCode("");
-        else if (key == Key.Back)
-        {
-            if (code.Length != 0) SetCode(code.Substring(0, code.Length - 1));
-            else if (output.Text.Length > 0)
-            {
-                int[] starts = System.Globalization.StringInfo.ParseCombiningCharacters(output.Text);
-                output.Text = output.Text.Substring(0, starts[starts.Length - 1]);
-                ShowWords();
-            }
-        }
-        else if (key == Key.Space || key == Key.Return) Choose(0);
-        else if (key >= Key.D1 && key <= Key.D5) Choose(key - Key.D1);
-        else if (key >= Key.NumPad1 && key <= Key.NumPad5) Choose(key - Key.NumPad1);
-        else if (key == Key.OemPlus || key == Key.OemMinus)
-        {
-            if (words.Children.Count > 0 && !showingNext)
-            {
-                ime.Key(key == Key.OemPlus ? '=' : '-');
-                ShowWords();
-            }
-        }
-        else return false;
-        return true;
+        if (State == 0) { window.Hide(); return; }
+        DesktopGlass.Position(window, caret);
     }
 
     [STAThread]
@@ -345,20 +306,41 @@ internal sealed partial class Preview
     {
         try
         {
+            var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            if (args.Length == 1 && args[0] == "--service") return RunService(application);
+            if (args.Length == 1 && args[0] == "--stop") return StopService();
+            if (args.Length == 1 && args[0] == "--self-check")
+            {
+                string home = AppDomain.CurrentDomain.BaseDirectory;
+                string profile = Path.Combine(Path.GetTempPath(), "chumo-check-" + Guid.NewGuid().ToString("N"));
+                PrepareProfile(home, profile);
+                using (var engine = new Engine(Path.Combine(home, "data"), profile))
+                {
+                    var bar = new Preview(engine, Path.Combine(profile, "appearance.txt"));
+                    string actual = "";
+                    bar.insert = s => actual += s;
+                    foreach (char c in "nihao 3") bar.Feed(c);
+                    return actual == "你好世界" ? 0 : 1;
+                }
+            }
+            if (args.Length < 2) return 1;
             using (var engine = new Engine(args[0], args[1]))
             {
-                var app = new Preview(engine, Path.Combine(args[1], "appearance.txt"));
 #if VERIFY
-                app.Check(args[2]);
+                var bar = new Preview(engine, Path.Combine(args[1], "appearance.txt"));
+                if (args[2] == "--bridge-test") { bar.Serve(application, true); return 0; }
+                bar.Check(args[2]);
 #else
-                new Application().Run(app.window);
+                var bar = new Preview(engine, Preferences());
+                bar.RunEditor(application);
 #endif
             }
             return 0;
         }
         catch (Exception e)
         {
-            if (args.Length < 3) MessageBox.Show(e.GetBaseException().Message, "初墨试打");
+            if (args.Length == 2 || (args.Length == 1 && args[0] == "--service"))
+                MessageBox.Show(e.GetBaseException().Message, "初墨拼音");
             else Console.Error.WriteLine(e);
             return 1;
         }

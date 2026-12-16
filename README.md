@@ -2,31 +2,27 @@
 
 [![Windows 测试](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml) · [下载最新版本](https://github.com/wei-dh/chumo-pinyin/releases/latest) · [更新日志](CHANGELOG.md)
 
-初墨是基于 [Rime 小狼毫](https://github.com/rime/weasel) 的 Windows 简体中文全拼方案，沿用朙月拼音的基础词库和拼写规则。选完一个词，候选栏会接着推荐下一个词。也支持私人短语、日期时间和常用回复。
+初墨是 Windows 简体中文全拼输入法，使用 Rime 引擎和朙月拼音词库。试打和独立版 Windows 输入服务都用 [同一扇候选窗](tools/Bar.xaml) 和 [同一套选词逻辑](tools/Preview.cs)。输入拼音时在左侧显示拼音，选词后原位换成下一词联想。
 
-![初墨试打窗口，选中「你好」后出现「呀、吗、世界、啊、朋友」](docs/preview.png)
+![正在输入 nihao 的单行全拼候选栏](docs/spelling.png)
+
+![选中「你好」后的下一词联想](docs/preview.png)
 
 ## 第一次使用
 
-1. 安装 [小狼毫 0.17.4](https://github.com/rime/weasel/releases/tag/0.17.4)，保留默认词库。已装这个版本可以跳过。
-2. 下载 [最新发布](https://github.com/wei-dh/chumo-pinyin/releases/latest) 中的 `chumo-pinyin-v版本号.zip`，完整解压到可写目录。
-3. 双击 `preview.cmd` 可先在独立窗口试打。首次编译词库需要几秒。试打仅使用项目 `.local` 里的临时配置，关闭窗口后不改变 Windows 输入法设置。
-4. 要在其他软件里输入，双击 `install.cmd`。在小狼毫设置中勾选「初墨拼音」，保留需要的其他方案，确认后等待部署。
-5. 打开记事本，按 `Win + 空格` 切换到小狼毫，按 `F4` 选择「初墨拼音」。输入 `chumopinyin`，空格上屏「初墨拼音」。
+1. Windows 10 或 11 上保留 [小狼毫 0.17.4](https://github.com/rime/weasel/releases/tag/0.17.4) 的默认词库。初墨从中取用 `rime.dll` 和词库。项目目录已有经过校验的 `.local\weasel` 时无需再安装小狼毫。
+2. 从 [GitHub 发布页](https://github.com/wei-dh/chumo-pinyin/releases/latest) 下载 `chumo-pinyin-v版本号.zip` 并完整解压到可写目录。源代码压缩包不含编译好的输入组件。安装工具使用 Windows PowerShell 5.1 与 .NET Framework 4.8。
+3. **试打**　双击 `preview.cmd`，稍等几秒，在空白编辑区直接输入 `nihao`。空格选「你好」，数字 `3` 继续选「世界」。正文可换行、编辑、选择和复制，关闭时不保存正文。试打不注册输入法。
+4. **日常输入**　双击 `install.cmd`。安装时需要管理员权限，将 32 位和 64 位组件放在 Program Files 并注册 Windows 文本服务。安装后等词库初始化，再按 `Win + 空格` 选择 **初墨拼音**。在桌面应用中重复上面的输入操作。若列表尚未更新，可到 Windows 的「中文（简体，中国）」语言选项中添加「初墨拼音」键盘。
+5. **重新登录后**　先从开始菜单打开「初墨拼音」启动候选服务。它在后台运行，不弹出试打编辑器。安装程序不添加开机启动项。候选服务未运行时，输入组件将按键交还给应用。
 
-发布包仅含本项目的方案、工具源码与说明，依赖 Windows PowerShell 5.1 和 .NET Framework 4.x。无需 Python 或 Node.js。
+### 候选栏与设置
 
-## 单行候选栏
+只有输入拼音、显示联想或打开设置时才出现候选栏。右侧只显示齿轮，点击或按 `Ctrl + ,` 可调透明度、磨砂、配色、字号、字体、序号和联想。再点齿轮或按 `Esc` 收起。偏好存放在 `%LOCALAPPDATA%\ChumoPinyin\appearance.txt`，试打和独立版下次获得输入焦点时沿用。系统不支持磨砂时保留透明底色。
 
-**本地试打**　双击 `preview.cmd` 后直接打拼音。初次启动展示「你好」的联想示例，按 `3` 得到「你好世界」，直接输入新拼音会跳过示例。候选栏右端只显示齿轮。点击它或按 `Ctrl + ,` 展开面板，调整透明度、磨砂效果、配色、字体、字号、序号和联想。再点齿轮或按 `Esc` 收起。
+![齿轮展开后的面板](docs/panel.png)
 
-![齿轮展开后的试打面板](docs/panel.png)
-
-面板底部可以查看和复制试打结果、清空、切换示例或退出。收起面板后也可按 `Ctrl + C` 复制结果，按 `Alt + F4` 退出。试打只在窗口获得焦点时接收输入，结果不写入文件。磨砂取决于 Windows 桌面合成效果，不支持时保留半透明底色。
-
-**日常打字**　小狼毫在完整的五候选页末尾显示齿轮，点击可切换联想、简繁体、标点和全半角。按 `5` 或 `Esc` 返回。短候选页或分段输入时可能没有齿轮，有候选时可按 `Ctrl + ,` 打开菜单。齿轮本身不输入文字，原有的五个选词键仍可用。
-
-若在试打中改过外观，收起面板后运行同一目录的 `install.cmd` 并部署，可将字体、字号、序号、配色和透明度带入系统方案。小狼毫使用半透明背景与选中底色，试打窗口的实时磨砂和首选下划线只在独立窗口显示。安装脚本生成的 `chumo_appearance.yaml` 只影响初墨，个人的 `chumo_pinyin.custom.yaml` 优先。
+独立版目前是 Windows 桌面测试版，面向支持 TSF 同步编辑的 x86 和 x64 应用。有些应用无法提供光标位置，此时会尝试系统插入点或鼠标位置。受保护的输入框、部分商店应用、管理员权限窗口和 ARM64 原生应用可能无法使用。组件不会安装全局按键钩子，不读取应用正文。输入和联想在本机处理，系统版的 Rime 可在本地学习选词，试打关闭学习。
 
 ## 下一词联想
 
@@ -39,13 +35,13 @@
 
 - **选联想词**　按空格选首项、按数字 `1` 至 `5` 选对应词，或点击候选。没有合适搭配时，候选栏自动收起。
 - **继续输入**　直接打拼音或标点即可。按 `Esc` 或退格只收起当前联想，已输入的字会保留。需要删除上一字时再按一次退格。
-- **开关**　默认开启。在齿轮菜单里切换联想。系统小狼毫也可按 `F4` 打开方案选单，展开选项后切换联想。试打窗口与系统的联想开关互相独立。
+- **开关**　默认开启。在齿轮菜单里切换联想。关闭联想后全拼候选和选词照常使用。
 
 联想在本机完成。它优先匹配[常用搭配](src/lua/chumo_phrases.lua)，再从小狼毫自带的 `essay.txt` 中按词频补充。连续选择时参考最多六个汉字。联想模块不会读取聊天记录、上传输入内容或另存输入历史。遇到生僻搭配可能没有候选。
 
 ### 自定义联想顺序
 
-在小狼毫用户文件夹中编辑 `chumo_pinyin.custom.yaml`，保存为 UTF-8，然后重新部署。已有 `patch` 时把下面缩进的两行合并进去。每行最多写五个词，使用空格分隔。自定义项排在词表匹配结果之前。
+在独立版用户目录 `%LOCALAPPDATA%\ChumoPinyin\profile` 中编辑 `chumo_pinyin.custom.yaml`，保存为 UTF-8，重新登录并启动初墨。已有 `patch` 时把下面缩进的两行合并进去。每行最多写五个词，使用空格分隔。自定义项排在词表匹配结果之前。
 
 ```yaml
 patch:
@@ -64,18 +60,18 @@ patch:
 | `vsj` / `vxq` | 当前时间 / 星期 |
 | `vsd` / `vxx` | 收到、感谢等常用回复 |
 
-空格选首项，数字 `1` 至 `5` 选词，`-` 和 `=` 翻页，`Esc` 取消。在小狼毫中可用单引号分隔音节，例如 `xi'an`。日期和时间来自电脑本地时钟。
+空格选首项，数字 `1` 至 `5` 选词，`-` 和 `=` 翻页，`Esc` 取消。可用单引号分隔音节，例如 `xi'an`。日期和时间来自电脑本地时钟。
 
 ## 用自己的词
 
-**只给自己用**　打开小狼毫托盘菜单的「用户文件夹」，编辑 `chumo_private.txt`。每行写一条，文字、连续小写编码和权重之间各用一个真实的 Tab 键分隔。以 UTF-8 保存后，在托盘菜单点「重新部署」。
+**只给自己用**　打开 `%LOCALAPPDATA%\ChumoPinyin\profile`，编辑 `chumo_private.txt`。每行写一条，文字、连续小写编码和权重之间各用一个真实的 Tab 键分隔。以 UTF-8 保存后，重新登录并启动初墨。
 
 ```text
 周五下午三点开会	vkh	100
 会议结束后我发纪要	vkh	90
 ```
 
-打 `vkh` 可看到两条短语。默认用户文件夹是 `%APPDATA%\Rime`，安装时选择过其他位置则以托盘打开的文件夹为准。试打窗口有自己的 `.local\preview\profile\chumo_private.txt`，不会加载系统里的私人词条。
+打 `vkh` 可看到两条短语。试打窗口有自己的 `.local\preview\profile\chumo_private.txt`，不会加载系统里的私人词条。
 
 **想随版本分享**　编辑 [公开扩展词表](src/chumo_pinyin.dict.yaml)，在末尾按「词条、逐音节拼音、权重」添加一行，列间用 Tab 分隔。更改快捷指令请编辑 [chumo_quick.lua](src/lua/chumo_quick.lua)。重新运行安装脚本并部署后生效。
 
@@ -85,23 +81,24 @@ patch:
 
 本项目的 Lua 指令只在本机运行。Git 忽略个人短语、学习词库、编译缓存和本地工具，发布脚本只打包清单中的文件。请勿把姓名、地址、账号等个人资料写进公开词表或提交整个 Rime 用户目录。
 
-## 升级、手动安装与移除
+## 升级与移除
 
-- 升级时解压新版本，再运行 `install.cmd`。有变化的同名方案文件会先备份到用户目录的 `chumo-backups`。脚本保留个人短语和已有的自定义设置，由小狼毫的设置界面管理启用的方案。
-- 若 Windows 阻止下载的脚本，确认下载来源与 SHA-256 后，可在 ZIP 属性里解除锁定再解压。也可以直接手动安装。
-- 手动安装时，将 `src` 下的 `chumo_pinyin.schema.yaml`、`chumo_pinyin.dict.yaml` 复制到用户目录，将 `src\lua` 下的四个 `chumo_*.lua` 文件复制到用户目录的 `lua` 子目录。打开小狼毫设置，勾选初墨并重新部署。手动安装可自行创建 `chumo_private.txt`。
-- 移除时，先在小狼毫设置取消勾选初墨，保留至少一个其他方案，再移走上述六个文件和安装时生成的 `chumo_appearance.yaml` 并重新部署。保留 `chumo_private.txt`、`chumo_pinyin.custom.yaml` 和 `chumo_pinyin.userdb` 可以留住个人数据。
+- 从 0.3 升级时安装新版本并切换到「初墨拼音」。原有的小狼毫方案可以保留。若要沿用私人词条，可将原用户目录中的 `chumo_private.txt` 合并到独立版的用户目录。保留独立版配置中的 `menu/page_size: 5`。
+- 运行 `uninstall.cmd` 注销本版本系统组件、移除快捷方式和已安装的文件。个人词库和偏好保留在 `%LOCALAPPDATA%\ChumoPinyin`。若组件被应用占用，重启后再次运行卸载脚本。
+- 下载后如遇脚本被阻止，请先核对 ZIP 与发布页附带的 SHA-256，再根据 Windows 的提示处理。
+- **兼容模式**　只有想继续使用小狼毫界面时才运行 `install-weasel.cmd`。在小狼毫设置里勾选「初墨拼音」，部署后用 `F4` 选方案。此模式沿用小狼毫自己的候选窗和 `%APPDATA%\Rime` 用户目录，外观、齿轮菜单和联想开关与独立版有差异。移除时在小狼毫设置取消勾选并重新部署。
 
 ## 开发和版本管理
 
 在项目根目录打开 Windows PowerShell。脚本优先使用 `.local\weasel` 中的测试引擎，然后查找系统安装的小狼毫。也可以向 `tests\Test.ps1` 传入 `-WeaselDir` 指定包含 `rime.dll` 和 `data` 的目录。
 
 ```powershell
+.\tools\Native.ps1 -Fetch  # 首次下载校验 LLVM-MinGW 并编译，之后可省略 -Fetch
 .\tests\Test.ps1
 .\tools\Build.ps1
 ```
 
-测试会在 `.local` 创建隔离目录，检查词表、重复安装、备份、引擎选词和窗口渲染。打包结果与 SHA-256 文件位于 `dist`。自动测试使用官方小狼毫 0.17.4，校验安装程序摘要后只解包测试所需的文件。
+测试会在 `.local` 创建隔离目录，检查词表、备份、引擎选词、WPF 键盘路由和安装目录自检。32 位与 64 位文档测试使用 Windows TSF 和内存文本框，由测试程序调用按键接口，不改本机注册。另有系统注册与注销测试，仅在 GitHub 托管的临时 Windows 机器上执行。打包结果与 SHA-256 文件位于 `dist`。自动测试使用官方小狼毫 0.17.4，校验安装程序摘要后只解包测试所需的文件。
 
 日常修改提交到 `main` 或通过拉取请求合并。每次推送都会触发 [Windows 检查](.github/workflows/windows.yml)。发布前同步修改 `VERSION`、方案和词表中的版本号，并在 `CHANGELOG.md` 顶部写本次更新。提交并推送后，在通过测试的提交上打标签。
 

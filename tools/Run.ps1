@@ -1,4 +1,5 @@
-﻿param([switch]$Preview, [string]$WeaselDir, [switch]$CheckWindow)
+﻿param([switch]$Preview, [string]$WeaselDir, [switch]$CheckWindow,
+    [string]$PrepareService, [switch]$TestTsf)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Files.ps1')
 
@@ -10,16 +11,18 @@ $WeaselDir = (Resolve-Path -LiteralPath $WeaselDir).Path
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
 if (!(Test-Path -LiteralPath $compiler)) { throw '请启用 Windows 的 .NET Framework 4.x。' }
 
-if ($Preview -or $CheckWindow) {
+if ($TestTsf) { $CheckWindow = $true }
+if ($Preview -or $CheckWindow -or $PrepareService) {
     $version = (Get-Content -LiteralPath (Join-Path $ProjectRoot 'VERSION') -Raw).Trim()
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'VERSION 版本号格式错误。' }
-    $runName = "preview-$version"
+    $runName = "editor-$version"
     $entry = 'tools\Preview.cs'
     $target = '/target:winexe'
     if ($CheckWindow) {
         $runName = 'window-' + [guid]::NewGuid().ToString('N')
         $target = '/target:exe'
     }
+    if ($PrepareService) { $runName = 'service-' + [guid]::NewGuid().ToString('N') }
 } else {
     $runName = 'test-' + [guid]::NewGuid().ToString('N')
     $entry = 'tests\Smoke.cs'
@@ -29,6 +32,10 @@ $runDir = Join-Path $ProjectRoot ".local\$runName"
 $userDir = Join-Path $runDir 'profile'
 $shared = Join-Path $WeaselDir 'data'
 $exe = Join-Path $runDir 'Chumo.exe'
+if ($Preview -and (Get-Process -Name Chumo -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })) {
+    Write-Host '初墨试打窗口已打开，在任务栏中切换到它即可。'
+    return
+}
 Copy-ChumoFiles $userDir
 if ($Preview -and !$CheckWindow) {
     # 各版引擎缓存互相隔离，私人短语沿用最初的试打目录，避免覆盖旧版本。
@@ -45,7 +52,7 @@ if ($Preview -and !$CheckWindow) {
 [IO.File]::WriteAllLines((Join-Path $userDir 'default.custom.yaml'), [string[]]@(
     'patch:', '  schema_list:', '    - schema: chumo_pinyin'
 ), $Utf8)
-if ($Preview -or $CheckWindow) {
+if ($Preview -or $CheckWindow -or $PrepareService) {
     [IO.File]::WriteAllLines((Join-Path $userDir 'chumo_pinyin.custom.yaml'), [string[]]@(
         'patch:', '  translator/enable_user_dict: false', '  menu/page_size: 5'
     ), $Utf8)
@@ -59,10 +66,10 @@ if ($Preview -or $CheckWindow) {
 # 小狼毫 0.17.4 的 rime.dll 是 32 位，哪怕系统是 64 位也要编译为 x86。
 Copy-Item -LiteralPath (Join-Path $WeaselDir 'rime.dll') -Destination $runDir -Force
 $sources = @((Join-Path $PSScriptRoot 'Engine.cs'), (Join-Path $ProjectRoot $entry))
-if ($Preview -or $CheckWindow) {
+if ($Preview -or $CheckWindow -or $PrepareService) {
     $framework = Split-Path -Parent $compiler
-    $sources += (Join-Path $PSScriptRoot 'DesktopGlass.cs')
-    $sources += '/resource:' + (Join-Path $PSScriptRoot 'Bar.xaml') + ',Bar.xaml'
+    foreach ($file in 'DesktopGlass.cs', 'Editor.cs', 'Host.cs') { $sources += (Join-Path $PSScriptRoot $file) }
+    foreach ($file in 'Bar.xaml', 'Editor.xaml') { $sources += '/resource:' + (Join-Path $PSScriptRoot $file) + ',' + $file }
     foreach ($dll in 'WPF\PresentationFramework', 'WPF\PresentationCore', 'WPF\WindowsBase', 'System.Xaml') {
         $sources += '/reference:' + (Join-Path $framework "$dll.dll")
     }
@@ -72,11 +79,50 @@ if ($Preview -or $CheckWindow) {
 }
 & $compiler /nologo /codepage:65001 /platform:x86 $target "/out:$exe" @sources
 if ($LASTEXITCODE) { throw '编译失败。' }
-if ($CheckWindow) {
+if ($PrepareService) {
+    $hash = (Get-FileHash -LiteralPath (Join-Path $runDir 'rime.dll')).Hash
+    if ($hash -ne 'CD3CCDB56CB5DD1B8483F501130D17A1631936D29BB006426D579B383256489C') {
+        throw '引擎文件与小狼毫 0.17.4 不符，未安装。'
+    }
+    [IO.Directory]::CreateDirectory($PrepareService) | Out-Null
+    foreach ($item in 'Chumo.exe', 'rime.dll') {
+        [IO.File]::Copy((Join-Path $runDir $item), (Join-Path $PrepareService $item), $true)
+    }
+    foreach ($item in 'Chumo32.dll', 'Chumo64.dll') {
+        [IO.File]::Copy((Join-Path $ProjectRoot "build\$item"), (Join-Path $PrepareService $item), $true)
+    }
+    foreach ($item in $Payload) {
+        $dest = Join-Path $PrepareService "src\$item"
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $dest)) | Out-Null
+        [IO.File]::Copy((Join-Path $ProjectRoot "src\$item"), $dest, $true)
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $shared -Recurse -File) {
+        if ($file.Extension -notin '.txt','.yaml','.ocd2','.json','.png') { continue }
+        $dest = Join-Path (Join-Path $PrepareService 'data') $file.FullName.Substring($shared.Length + 1)
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $dest)) | Out-Null
+        [IO.File]::Copy($file.FullName, $dest, $true)
+    }
+    Write-Host "已准备初墨输入服务 $PrepareService"
+} elseif ($CheckWindow) {
     $image = Join-Path $runDir 'preview.png'
     & $exe $shared $userDir $image
     if ($LASTEXITCODE -or !(Test-Path -LiteralPath $image)) { throw '试打窗口验证失败。' }
     Write-Host "试打窗口验证通过 $image"
+    if ($TestTsf) {
+        & (Join-Path $PSScriptRoot 'Native.ps1') -TestDirectory $runDir
+        $hostApp = Start-Process -FilePath $exe -WorkingDirectory $runDir -WindowStyle Hidden -PassThru -ArgumentList (
+            '"{0}" "{1}" --bridge-test' -f $shared, $userDir)
+        try {
+            foreach ($bits in 32,64) {
+                if ($bits -eq 64 -and ![Environment]::Is64BitOperatingSystem) { continue }
+                & (Join-Path $runDir "Test$bits.exe")
+                if ($LASTEXITCODE) { throw "TSF $bits 位测试失败" }
+            }
+        } finally {
+            if (!$hostApp.HasExited) { & (Join-Path $runDir 'Test32.exe') close }
+        }
+        if (!$hostApp.WaitForExit(5000) -or $hostApp.ExitCode) { throw '测试服务未正常退出' }
+    }
 } elseif ($Preview) {
     Write-Host '正在启动初墨试打，首次构建词库需要几秒钟。'
     $app = Start-Process -FilePath $exe -ArgumentList ('"{0}" "{1}"' -f $shared, $userDir) -PassThru -Wait
