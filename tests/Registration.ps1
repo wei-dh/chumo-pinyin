@@ -37,7 +37,11 @@ try {
     Test-ChumoPeer $folder
     Stop-ChumoHost $exe
     Start-ChumoHost $exe
-    if ((Get-ChumoRunningHost) -ne $exe) { throw '未切换到新版服务。' }
+    $active = Get-ChumoRunningHost -TimeoutMs 10000
+    if ($active -ne $exe) {
+        $hosts = @(Get-Process -Name Chumo -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $($_.Path)" })
+        throw "未切换到新版服务。预期 $exe，实际 [$active]。初墨进程 [$($hosts -join ', ')]"
+    }
     Test-ChumoPeer $old
     foreach ($systemFolder in 'System', 'SystemX86') {
         $ps = Join-Path ([Environment]::GetFolderPath($systemFolder)) 'WindowsPowerShell\v1.0\powershell.exe'

@@ -25,9 +25,19 @@ public static class ChumoPipePeer {
 '@
 }
 
-function Get-ChumoRunningHost {
-    $processId = [ChumoPipePeer]::Find([Diagnostics.Process]::GetCurrentProcess().SessionId, 500)
-    if ($processId) { (Get-Process -Id $processId -ErrorAction SilentlyContinue).Path }
+function Get-ChumoRunningHost([int]$TimeoutMs = 2000) {
+    # The one-instance pipe may still be disconnecting the startup probe or
+    # serving a key. Retry a missing peer, never accept a different path.
+    $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $processId = [ChumoPipePeer]::Find($session, 500)
+        if ($processId) {
+            $path = (Get-Process -Id $processId -ErrorAction SilentlyContinue).Path
+            if ($path) { return $path }
+        }
+        Start-Sleep -Milliseconds 80
+    } while ($timer.ElapsedMilliseconds -lt $TimeoutMs)
 }
 
 function Start-ChumoHost([string]$Program) {
