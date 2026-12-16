@@ -103,25 +103,26 @@ int command(WPARAM key, DWORD state) {
     if (!state) return 0;
     if (key >= VK_NUMPAD1 && key <= VK_NUMPAD5) return int(key - VK_NUMPAD1 + '1');
     if (key == VK_OEM_7) return '\'';
-    if (key == VK_OEM_PLUS) return '=';
-    if (key == VK_OEM_MINUS) return '-';
+    if (key == VK_OEM_PLUS || key == VK_NEXT) return '=';
+    if (key == VK_OEM_MINUS || key == VK_PRIOR) return '-';
     if ((key >= '1' && key <= '5') || key == VK_BACK || key == VK_ESCAPE ||
         key == VK_RETURN || key == VK_SPACE) return int(key);
     return 0;
 }
 
 class Service final : public ITfTextInputProcessor, public ITfKeyEventSink,
-                      public ITfThreadMgrEventSink, public ITfEditSession {
+                      public ITfThreadMgrEventSink, public ITfEditSession, public ITfCompositionSink {
     LONG refs = 1;
     ITfThreadMgr *manager = nullptr;
     TfClientId id = 0;
     DWORD sink = TF_INVALID_COOKIE, state = 0;
     HWND target = nullptr;
     ITfContext *editing = nullptr;
+    ITfComposition *composition = nullptr;
     int key = 0;
     BOOL used = FALSE;
 
-    void reset() {
+    void dismiss() {
         if (target && state) {
             chumo::Reply reply;
             chumo::Exchange(module, target, 0, {}, reply);
@@ -129,10 +130,44 @@ class Service final : public ITfTextInputProcessor, public ITfKeyEventSink,
         state = 0;
     }
 
+    void end(TfEditCookie cookie) {
+        Ptr<ITfComposition> active;
+        active.p = composition;
+        composition = nullptr;
+        if (active.p) active->EndComposition(cookie);
+    }
+
+    void cancel(TfEditCookie cookie) {
+        Ptr<ITfRange> range;
+        if (composition && SUCCEEDED(composition->GetRange(&range.p)) && range.p)
+            range->SetText(cookie, 0, L"", 0);
+        end(cookie);
+    }
+
+    void reset() {
+        dismiss();
+        if (!composition || editing) return;
+        // Cancel only in the owning context, never in the newly focused app.
+        Ptr<ITfRange> range;
+        Ptr<ITfContext> ctx;
+        if (SUCCEEDED(composition->GetRange(&range.p)) && range.p &&
+            SUCCEEDED(range->GetContext(&ctx.p)) && ctx.p) {
+            editing = ctx.p;
+            key = 0;
+            HRESULT result = E_FAIL;
+            ctx->RequestEditSession(id, this, TF_ES_SYNC | TF_ES_READWRITE, &result);
+            editing = nullptr;
+        }
+        if (composition) {
+            Ptr<ITfComposition> abandoned;
+            abandoned.p = composition;
+            composition = nullptr;
+        }
+    }
+
     BOOL process(ITfContext *ctx, int cmd) {
         if (editing || !target || !cmd || !writable(ctx)) return FALSE;
-        // Only synchronous edits are allowed. Never retain a document or queue
-        // a deferred insertion in a different application.
+        // Only synchronous edits are allowed. Never queue deferred insertion.
         editing = ctx;
         key = cmd;
         used = FALSE;
@@ -168,6 +203,7 @@ public:
         else if (iid == __uuidof(ITfKeyEventSink)) *out = static_cast<ITfKeyEventSink *>(this);
         else if (iid == __uuidof(ITfThreadMgrEventSink)) *out = static_cast<ITfThreadMgrEventSink *>(this);
         else if (iid == __uuidof(ITfEditSession)) *out = static_cast<ITfEditSession *>(this);
+        else if (iid == __uuidof(ITfCompositionSink)) *out = static_cast<ITfCompositionSink *>(this);
         else return E_NOINTERFACE;
         AddRef();
         return S_OK;
@@ -224,8 +260,17 @@ public:
         return S_OK;
     }
 
+    STDMETHODIMP OnCompositionTerminated(TfEditCookie, ITfComposition *terminated) override {
+        if (composition && composition == terminated) {
+            composition = nullptr;
+            terminated->Release();
+            dismiss();
+        }
+        return S_OK;
+    }
     STDMETHODIMP DoEditSession(TfEditCookie cookie) override {
         if (!editing) return E_UNEXPECTED;
+        if (!key) { cancel(cookie); return S_OK; }
         TF_SELECTION sel{};
         ULONG got = 0;
         Ptr<ITfRange> range;
@@ -233,19 +278,52 @@ public:
             !got || !sel.range) return E_FAIL;
         range.p = sel.range;
         if (privateInput(editing, cookie, range.p)) return E_ACCESSDENIED;
+        BOOL empty = FALSE;
+        if (FAILED(range->IsEmpty(cookie, &empty))) return E_FAIL;
+        POINT caret{};
+        if (composition) {
+            Ptr<ITfRange> active;
+            LONG offset = 0;
+            if (FAILED(composition->GetRange(&active.p)) || !active.p ||
+                FAILED(range->CompareStart(cookie, active.p, TF_ANCHOR_END, &offset))) return E_FAIL;
+            if (!empty || offset != 0) {
+                // A mouse click moved the caret. Do not send a stale choice there.
+                cancel(cookie);
+                dismiss();
+                editing->SetSelection(cookie, 1, &sel);
+                if (key < 'a' || key > 'z') return S_OK;
+            } else caret = position(editing, cookie, active.p);
+        }
+        // Never replace a selection with temporary text. Use a separate
+        // reading popup until commit if inline composition is unavailable.
+        if (!composition) {
+            caret = position(editing, cookie, range.p);
+            if (empty && key >= 'a' && key <= 'z' && !(state & chumo::spelling)) {
+                Ptr<ITfContextComposition> owner;
+                if (owner.from(editing))
+                    owner->StartComposition(cookie, range.p, this, &composition);
+            }
+        }
+        DWORD request = key | (composition ? chumo::inlineRequest : 0);
         chumo::Reply reply;
-        if (!chumo::Exchange(module, target, key, position(editing, cookie, range.p), reply)) return E_FAIL;
+        if (!chumo::Exchange(module, target, request, caret, reply)) return E_FAIL;
         state = reply.flags & 7;
         used = (reply.flags & chumo::consumed) != 0;
-        if (used && reply.bytes) {
+        bool reading = (reply.flags & chumo::reading) != 0;
+        if (reading && (!composition || !(state & chumo::spelling))) return E_FAIL;
+        Ptr<ITfRange> result;
+        if (composition) {
+            if (FAILED(composition->GetRange(&result.p)) || !result.p ||
+                FAILED(result->SetText(cookie, 0, reply.text, reply.bytes / sizeof(WCHAR)))) return E_FAIL;
+            if (!reading) end(cookie);
+        } else if (used && reply.bytes) {
             Ptr<ITfInsertAtSelection> insert;
-            Ptr<ITfRange> result;
             if (!insert.from(editing) || FAILED(insert->InsertTextAtSelection(cookie, 0,
                 reply.text, reply.bytes / sizeof(WCHAR), &result.p))) return E_FAIL;
-            if (result.p && SUCCEEDED(result->Collapse(cookie, TF_ANCHOR_END))) {
-                TF_SELECTION caret{result.p, {TF_AE_NONE, FALSE}};
-                editing->SetSelection(cookie, 1, &caret);
-            }
+        }
+        if (result.p && SUCCEEDED(result->Collapse(cookie, TF_ANCHOR_END))) {
+            TF_SELECTION endSelection{result.p, {TF_AE_NONE, FALSE}};
+            editing->SetSelection(cookie, 1, &endSelection);
         }
         return S_OK;
     }

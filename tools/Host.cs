@@ -15,6 +15,7 @@ internal sealed partial class Preview
     // Local, per-session connection. No application text or document contents
     // cross it. The foreground TSF client submits one IME command at a time.
     const int Signature = 0x434D0400, Poll = 257, ClickMessage = 0x84b1;
+    const int Inline = 0x10000, Reading = 16;
     static readonly string Pipe = "ChumoPinyin.040." + Process.GetCurrentProcess().SessionId;
     IntPtr owner;
     uint ownerProcess;
@@ -54,7 +55,7 @@ internal sealed partial class Preview
     {
         IntPtr client = new IntPtr(req[1]);
         uint actual;
-        int key = req[2];
+        int key = req[2] & ~Inline;
         if (req[0] != Signature || client == IntPtr.Zero ||
             GetWindowThreadProcessId(client, out actual) == 0 || actual != pid) return null;
         if (key == 0)
@@ -73,10 +74,11 @@ internal sealed partial class Preview
             lastSaved = Settings();
         }
         anchor = new Point(req[3], req[4]);
+        floatingReading = (req[2] & Inline) == 0;
         if (key == Poll)
         {
             if (pending < 0) return null;
-            key = '1' + pending;
+            key = pending;
         }
         pending = -1;
         string commit = "";
@@ -86,10 +88,11 @@ internal sealed partial class Preview
 #if VERIFY
         if (testHost) CheckServiceFrame(commit);
 #endif
-        var data = Encoding.Unicode.GetBytes(commit);
+        bool composing = !floatingReading && preedit.Length > 0 && commit.Length == 0;
+        var data = Encoding.Unicode.GetBytes(composing ? preedit : commit);
         if (data.Length > 8192) { Forget(); return null; }
         var reply = new byte[8 + data.Length];
-        Buffer.BlockCopy(BitConverter.GetBytes(State | (used ? 8 : 0)), 0, reply, 0, 4);
+        Buffer.BlockCopy(BitConverter.GetBytes(State | (used ? 8 : 0) | (composing ? Reading : 0)), 0, reply, 0, 4);
         Buffer.BlockCopy(BitConverter.GetBytes(data.Length), 0, reply, 4, 4);
         Buffer.BlockCopy(data, 0, reply, 8, data.Length);
         return reply;
@@ -170,9 +173,9 @@ internal sealed partial class Preview
         window.Hide();
         if (!testHost) window.Opacity = 1;
         refresh = delegate { Place(anchor); };
-        clicked = delegate(int index) {
+        clicked = delegate(int key) {
             if (owner == IntPtr.Zero || !Foreground(ownerProcess)) return;
-            pending = index;
+            pending = key;
             PostMessage(owner, ClickMessage, IntPtr.Zero, IntPtr.Zero);
         };
         var expiry = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };

@@ -38,6 +38,14 @@ internal static class DesktopGlass
         return IntPtr.Zero;
     }
 
+    public static double UsableWidth(Window window, Point caret)
+    {
+        var handle = new WindowInteropHelper(window).EnsureHandle();
+        var scale = HwndSource.FromHwnd(handle).CompositionTarget.TransformFromDevice;
+        var area = Forms.Screen.FromPoint(new System.Drawing.Point((int)caret.X, (int)caret.Y)).WorkingArea;
+        return Math.Max(280, Math.Floor(area.Width * scale.M11) - 16);
+    }
+
     public static void Position(Window window, Point caret)
     {
         // WPF does not attach a hidden Window to its visual tree until Show.

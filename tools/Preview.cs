@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -18,13 +19,20 @@ internal sealed partial class Preview
     readonly string settingsFile;
     readonly Border glass, panel;
     readonly Grid words;
-    readonly TextBlock spelling, idle;
+    readonly TextBlock idle;
+    readonly FrameworkElement nextMark, paging;
+    readonly Button prev, next;
+    readonly Popup floating;
     readonly CheckBox prediction, numbers;
     readonly ComboBox theme, frost, typeface, fontPx;
     readonly Slider trans;
     readonly Button gear;
     readonly string[] faces = { "Microsoft YaHei UI", "SimHei", "KaiTi", "SimSun" };
-    string code = "";
+    string code = "", preedit = "";
+    const double NormalWidth = 582, MaxWidth = 840;
+    double widthLimit = MaxWidth;
+    int pageStart, pageEnd, previousStart, pageCount;
+    bool floatingReading;
     bool showingNext, loaded;
     Action<string> insert;
     Action refresh;
@@ -51,7 +59,13 @@ internal sealed partial class Preview
         panel = Get<Border>("Panel");
         words = Get<Grid>("Words");
         idle = Get<TextBlock>("Idle");
-        spelling = Get<TextBlock>("Spelling");
+        nextMark = Get<FrameworkElement>("NextMark");
+        paging = Get<FrameworkElement>("Paging");
+        prev = Get<Button>("Prev");
+        next = Get<Button>("Next");
+        floating = Get<Popup>("Floating");
+        prev.Click += delegate { SendKey('-'); };
+        next.Click += delegate { SendKey('='); };
         prediction = Get<CheckBox>("Prediction");
         numbers = Get<CheckBox>("Numbers");
         gear = Get<Button>("Gear");
@@ -78,6 +92,7 @@ internal sealed partial class Preview
         window.SizeChanged += delegate {
             if (loaded) DesktopGlass.KeepVisible(window);
         };
+        window.IsVisibleChanged += delegate { if (!window.IsVisible) floating.IsOpen = false; };
         window.Closed += delegate { WriteSettings(); };
         Look();
         ShowWords();
@@ -171,55 +186,113 @@ internal sealed partial class Preview
         ShowWords();
     }
 
-    void ShowWords()
+    void SendKey(int key)
+    {
+        if (clicked != null) clicked(key);
+        else Feed(key);
+    }
+
+    // Partition one Rime menu into whole-word pages. Measure using the
+    // actual typeface and reserve enough space for a new bold first item.
+    void ShowWords(int start = 0)
     {
         string[] list = ime.Candidates();
+        preedit = code.Length == 0 ? "" : String.IsNullOrEmpty(ime.Preedit) ? code : ime.Preedit;
         showingNext = code.Length == 0 && list.Length != 0;
-        spelling.Visibility = code.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        spelling.Text = code.Length > 12 ? "…" + code.Substring(code.Length - 11) : code;
-        spelling.ToolTip = code;
+        nextMark.Visibility = showingNext ? Visibility.Visible : Visibility.Collapsed;
+        paging.Visibility = Visibility.Collapsed;
         idle.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         idle.Text = code.Length > 0 ? "没有候选" : "";
         words.Children.Clear();
         words.ColumnDefinitions.Clear();
+        pageStart = pageEnd = previousStart = 0;
+        pageCount = list.Length;
+        glass.Width = Math.Min(NormalWidth, widthLimit);
         if (list.Length == 0) return;
-        spelling.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
-        double available = glass.Width - gear.Width - words.Margin.Left - words.Margin.Right - spelling.DesiredSize.Width;
         var face = new FontFamily(faces[typeface.SelectedIndex]);
-        for (int i = 0; i < list.Length; i++)
+        bool numbered = numbers.IsChecked == true;
+        double size = fontPx.SelectedIndex + 16;
+        double fixedWidth = gear.Width + words.Margin.Left + words.Margin.Right;
+        if (showingNext) fixedWidth += nextMark.Width + nextMark.Margin.Left + nextMark.Margin.Right;
+        var widths = new double[list.Length];
+        var measure = new TextBlock { FontFamily = face, FontSize = size, FontWeight = FontWeights.Bold };
+        double total = 0;
+        for (int i = 0; i < list.Length; ++i)
         {
-            int index = i;
-            words.ColumnDefinitions.Add(new ColumnDefinition());
+            measure.Text = list[i];
+            measure.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
+            widths[i] = Math.Ceiling(measure.DesiredSize.Width) + (numbered ? 36 : 20);
+            total += widths[i];
+        }
+        if ((total + fixedWidth > widthLimit && (list.Length > 1 || ime.MorePages)) || ime.Page > 0)
+        {
+            paging.Visibility = Visibility.Visible;
+            fixedWidth += prev.Width + next.Width;
+        }
+        double limit = widthLimit - fixedWidth;
+        double used = 0;
+        for (int i = 0; i < list.Length; ++i)
+        {
+            if (i > pageStart && used + widths[i] > limit)
+            {
+                if (i > start) break;
+                previousStart = pageStart;
+                pageStart = i;
+                used = 0;
+            }
+            used += widths[i];
+            pageEnd = i + 1;
+        }
+        prev.IsEnabled = pageStart > 0 || ime.Page > 0;
+        next.IsEnabled = pageEnd < pageCount || ime.MorePages;
+        prev.Opacity = prev.IsEnabled ? 1 : .32;
+        next.Opacity = next.IsEnabled ? 1 : .32;
+        glass.Width = Math.Min(widthLimit, Math.Max(glass.Width, total + fixedWidth));
+        double available = glass.Width - fixedWidth;
+        // Share spare room equally, but leave longer words their natural width.
+        double equal = available / (pageEnd - pageStart);
+        var sorted = new double[pageEnd - pageStart];
+        Array.Copy(widths, pageStart, sorted, 0, sorted.Length);
+        Array.Sort(sorted);
+        double remaining = available;
+        for (int i = sorted.Length - 1; i > 0 && sorted[i] > equal; --i)
+        {
+            remaining -= sorted[i];
+            equal = remaining / i;
+        }
+        for (int i = pageStart; i < pageEnd; i++)
+        {
+            int index = i - pageStart;
+            double width = Math.Min(available, Math.Max(equal, widths[i]));
+            words.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width, GridUnitType.Star) });
             var button = new Button { Padding = new Thickness(0), Focusable = false };
-            AutomationProperties.SetName(button, (i + 1) + " " + list[i]);
-            button.Click += delegate { if (clicked != null) clicked(index); else Feed('1' + index); };
+            AutomationProperties.SetName(button, (index + 1) + " " + list[i]);
+            button.Click += delegate { SendKey('1' + index); };
             var cell = new Grid();
             var content = new StackPanel { Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-            bool numbered = numbers.IsChecked == true;
+                Margin = new Thickness(0, 9, 0, 9), VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center };
             if (numbered)
             {
-                var label = new TextBlock { Text = (i + 1).ToString(), FontFamily = new FontFamily("Segoe UI"),
+                var label = new TextBlock { Text = (index + 1).ToString(), FontFamily = new FontFamily("Segoe UI"),
                     FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 3, 7, 0) };
                 label.SetResourceReference(TextBlock.ForegroundProperty, "Dim");
                 content.Children.Add(label);
             }
-            double width = Math.Floor(available / list.Length) - (numbered ? 20 : 6);
-            var word = new TextBlock { Text = list[i], FontFamily = face, MaxWidth = width,
-                FontSize = Math.Min(fontPx.SelectedIndex + 16, Math.Max(14, Math.Floor((width - 5) / Math.Max(1, list[i].Length)))),
-                FontWeight = i == 0 ? FontWeights.Bold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
-            if (word.FontSize * list[i].Length + 5 > width) button.ToolTip = list[i];
+            var word = new TextBlock { Text = list[i], FontFamily = face, FontSize = size,
+                FontWeight = index == 0 ? FontWeights.Bold : FontWeights.Normal,
+                TextWrapping = TextWrapping.Wrap, MaxWidth = width - (numbered ? 30 : 14) };
             content.Children.Add(word);
             cell.Children.Add(content);
-            if (i == 0)
+            if (index == 0)
             {
-                var line = new Border { Height = 3, Width = Math.Min(68, available / list.Length * .68),
+                var line = new Border { Height = 3, Width = Math.Min(68, width * .68),
                     VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
                 line.SetResourceReference(Border.BackgroundProperty, "Ink");
                 cell.Children.Add(line);
             }
             button.Content = cell;
-            Grid.SetColumn(button, i);
+            Grid.SetColumn(button, index);
             words.Children.Add(button);
         }
     }
@@ -231,6 +304,7 @@ internal sealed partial class Preview
     {
         if (Open) ShowPanel(false);
         SetCode("");
+        if (editor != null) UpdateReading();
         if (window.IsVisible) window.Hide();
     }
 
@@ -242,9 +316,10 @@ internal sealed partial class Preview
         if (Open) { ShowPanel(false); if (key == 27) return true; }
         bool handled = true;
         string result = "";
+        int start = 0;
         if ((key >= 'a' && key <= 'z') || (key == '\'' && code.Length != 0))
         {
-            if (code.Length >= 64) return true;
+            if (code.Length >= 256) return true;
             result = ime.Key(key);
             if (ime.Handled && result.Length == 0) code += (char)key;
             handled = ime.Handled;
@@ -264,19 +339,28 @@ internal sealed partial class Preview
             result = code;
             ime.Clear();
         }
-        else if (words.Children.Count != 0 &&
-                 (key == ' ' || (key >= '1' && key < '1' + words.Children.Count)))
+        else if (pageEnd > pageStart && (key == ' ' || (key >= '1' && key < '1' + pageEnd - pageStart)))
         {
-            result = ime.Key(key);
+            result = ime.Key(pageStart + (key == ' ' ? '1' : key));
             handled = ime.Handled;
         }
-        else if ((key == '=' || key == '-') && code.Length > 0)
-            result = ime.Key(key);
+        else if (code.Length > 0 && key >= '1' && key <= '5') return true;
+        else if ((key == '=' || key == '-') && (code.Length > 0 || paging.Visibility == Visibility.Visible))
+        {
+            if (key == '=' && pageEnd < pageCount) start = pageEnd;
+            else if (key == '-' && pageStart > 0) start = previousStart;
+            else if (key == '=' ? ime.MorePages : ime.Page > 0)
+            {
+                result = ime.Key(key);
+                if (key == '-') start = Int32.MaxValue;
+            }
+            else return true;
+        }
         else if (key > 0 && key < 128 && ",.?!:;".IndexOf((char)key) >= 0)
         {
             if (code.Length > 0)
             {
-                result = words.Children.Count == 0 ? code : ime.Key(' ');
+                result = words.Children.Count == 0 ? code : ime.Key('1' + pageStart);
                 if (result.Length == 0) result = code;
                 ime.Clear();
             }
@@ -290,7 +374,7 @@ internal sealed partial class Preview
             code = "";
             insert(result);
         }
-        ShowWords();
+        ShowWords(start);
         if (refresh != null) refresh();
         return handled;
     }
@@ -298,7 +382,17 @@ internal sealed partial class Preview
     void Place(Point caret)
     {
         if (State == 0) { window.Hide(); return; }
+        double limit = Math.Min(MaxWidth, DesktopGlass.UsableWidth(window, caret));
+        if (limit != widthLimit) { widthLimit = limit; ShowWords(pageStart); }
         DesktopGlass.Position(window, caret);
+        if (floatingReading && preedit.Length > 0)
+        {
+            var reading = Get<TextBlock>("Reading");
+            reading.MaxWidth = widthLimit - 16;
+            reading.Text = preedit;
+            floating.IsOpen = true;
+        }
+        else floating.IsOpen = false;
     }
 
     [STAThread]

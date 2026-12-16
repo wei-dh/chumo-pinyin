@@ -2,7 +2,7 @@
 # 私人内容放到小狼毫用户目录下的 chumo_private.txt。
 ---
 name: chumo_pinyin
-version: "0.4.1"
+version: "0.5.0"
 sort: by_weight
 use_preset_vocabulary: true
 import_tables:

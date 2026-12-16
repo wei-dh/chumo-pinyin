@@ -4,12 +4,85 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
+using System.Windows.Media;
 
 internal sealed partial class Preview
 {
     Window editorWindow;
     TextBox editor;
     bool inserting;
+    int readingStart = -1, readingLength;
+    string originalSelection, displayed;
+    System.Windows.Shapes.Path readingLine;
+
+    // Keep the entire composition in one undo group. Esc restores the
+    // original selection, and choosing a candidate replaces only the reading.
+    void ReplaceReading(string value, bool finish, bool cancel)
+    {
+        inserting = true;
+        try
+        {
+            if (readingStart < 0)
+            {
+                readingStart = editor.SelectionStart;
+                originalSelection = editor.SelectedText;
+                readingLength = editor.SelectionLength;
+                editor.BeginChange();
+            }
+            if (cancel) value = originalSelection;
+            editor.Select(readingStart, readingLength);
+            editor.SelectedText = value;
+            readingLength = value.Length;
+            displayed = finish ? null : value;
+            if (cancel) editor.Select(readingStart, readingLength);
+            else editor.CaretIndex = readingStart + readingLength;
+            if (finish)
+            {
+                readingStart = -1;
+                originalSelection = null;
+                editor.EndChange();
+            }
+            editor.ScrollToLine(editor.GetLineIndexFromCharacterIndex(editor.CaretIndex));
+        }
+        finally { inserting = false; }
+    }
+
+    void UpdateReading()
+    {
+        // Match the Windows service: a selection remains intact until commit.
+        floatingReading = preedit.Length > 0 && readingStart < 0 && editor.SelectionLength > 0;
+        if (floatingReading) return;
+        if (preedit.Length > 0)
+        {
+            if (preedit != displayed) ReplaceReading(preedit, false, false);
+        }
+        else if (readingStart >= 0)
+        {
+            ReplaceReading("", true, true);
+            readingLine.Data = null;
+        }
+    }
+
+    void UnderlineReading()
+    {
+        readingLine.Data = null;
+        if (readingStart < 0 || !editor.IsVisible) return;
+        var lines = new GeometryGroup();
+        int end = readingStart + readingLength;
+        for (int pos = readingStart; pos < end; )
+        {
+            int line = editor.GetLineIndexFromCharacterIndex(pos);
+            if (line < 0) break;
+            int last = Math.Min(end, editor.GetCharacterIndexFromLineIndex(line) + editor.GetLineLength(line));
+            if (last <= pos) break;
+            Rect a = editor.GetRectFromCharacterIndex(pos);
+            Rect b = editor.GetRectFromCharacterIndex(last - 1, true);
+            if (!a.IsEmpty && !b.IsEmpty && a.Bottom > 0 && a.Bottom <= editor.ActualHeight)
+                lines.Children.Add(new LineGeometry(a.BottomLeft, b.BottomLeft));
+            pos = last;
+        }
+        readingLine.Data = lines;
+    }
 
     // The document lives in its own window, like an ordinary target application.
     // Bar.xaml is exactly the same popup used by the system service.
@@ -18,30 +91,29 @@ internal sealed partial class Preview
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Editor.xaml"))
             editorWindow = (Window)XamlReader.Load(stream);
         editor = (TextBox)editorWindow.FindName("Editor");
+        readingLine = (System.Windows.Shapes.Path)editorWindow.FindName("ReadingLine");
+        editor.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(
+            delegate { if (readingStart >= 0) UnderlineReading(); }));
         var copy = (Button)editorWindow.FindName("Copy");
         var guide = (TextBlock)editorWindow.FindName("Guide");
-        insert = delegate(string text) {
-            inserting = true;
-            try
-            {
-                int start = editor.SelectionStart;
-                editor.SelectedText = text;
-                editor.CaretIndex = start + text.Length;
-                editor.ScrollToLine(editor.GetLineIndexFromCharacterIndex(editor.CaretIndex));
-            }
-            finally { inserting = false; }
-        };
+        insert = delegate(string text) { ReplaceReading(text, true, false); };
         refresh = delegate {
+            UpdateReading();
+            UnderlineReading();
             guide.Visibility = editor.Text.Length == 0 && State == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (!editorWindow.IsVisible) return;
             if (State == 0) { window.Hide(); return; }
             editor.UpdateLayout();
-            Rect caret = editor.GetRectFromCharacterIndex(editor.CaretIndex);
+            int at = readingStart >= 0 ? readingStart : editor.CaretIndex;
+            Rect caret = editor.GetRectFromCharacterIndex(at);
+            Rect end = editor.GetRectFromCharacterIndex(editor.CaretIndex);
+            if (!end.IsEmpty && (caret.IsEmpty || end.Bottom > caret.Bottom)) caret = end;
             Place(editor.PointToScreen(caret.IsEmpty ? new Point(0, 28) : caret.BottomLeft));
         };
         ((Button)editorWindow.FindName("Erase")).Click += delegate { Reset(); editor.Clear(); editor.Focus(); refresh(); };
         ((Button)editorWindow.FindName("Options")).Click += delegate { editor.Focus(); ShowPanel(!Open); };
         copy.Click += delegate {
+            if (readingStart >= 0) Reset();
             if (editor.Text.Length > 0)
             {
                 try { Clipboard.SetText(editor.Text); copy.Content = "已复制"; }
@@ -86,7 +158,8 @@ internal sealed partial class Preview
         if (key >= Key.D1 && key <= Key.D5) return Feed('1' + (key - Key.D1));
         if (key >= Key.NumPad1 && key <= Key.NumPad5) return Feed('1' + (key - Key.NumPad1));
         if (key == Key.OemQuotes) return Feed('\'');
-        if (key == Key.OemPlus || key == Key.OemMinus) return Feed(key == Key.OemPlus ? '=' : '-');
+        if (key == Key.OemPlus || key == Key.PageDown) return Feed('=');
+        if (key == Key.OemMinus || key == Key.PageUp) return Feed('-');
         if (key == Key.Escape) return Feed(27);
         if (key == Key.Back) return Feed(8);
         if (key == Key.Return) return Feed(13);

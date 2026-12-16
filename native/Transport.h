@@ -7,7 +7,9 @@
 namespace chumo {
 constexpr UINT clickMessage = WM_APP + 0x4b1;
 constexpr int options = 256, poll = 257;
-constexpr int spelling = 1, prediction = 2, panel = 4, consumed = 8;
+constexpr int spelling = 1, prediction = 2, panel = 4, consumed = 8, reading = 16;
+// Only an active TSF composition can receive uncommitted text in a reply.
+constexpr DWORD inlineRequest = 0x10000;
 struct Request { DWORD magic, target, command; LONG x, y; };
 struct Reply { DWORD flags, bytes; WCHAR text[4096]; };
 static_assert(sizeof(Request) == 20, "IPC layout");

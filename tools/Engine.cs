@@ -106,6 +106,9 @@ internal sealed class Engine : IDisposable
     }
 
     public bool Handled { get; private set; }
+    public string Preedit { get; private set; }
+    public int Page { get; private set; }
+    public bool MorePages { get; private set; }
 
     public string Click(int index)
     {
@@ -143,10 +146,18 @@ internal sealed class Engine : IDisposable
 
     public string[] Candidates(bool includeActions = false, bool comments = false)
     {
+        Preedit = "";
+        Page = 0;
+        MorePages = false;
         var ctx = new Context { size = Marshal.SizeOf(typeof(Context)) - 4 };
         if (RimeGetContext(session, ref ctx) == 0) return new string[0];
         try
         {
+            // Keep segmentation (and already converted syllables) from the same
+            // engine frame as the menu. Enter still commits the raw spelling.
+            Preedit = Read(ctx.preedit).Replace(' ', '\'');
+            Page = ctx.page;
+            MorePages = ctx.last == 0 && ctx.count > 0;
             var words = new List<string>();
             // Each RimeCandidate stores three pointers (text, comment, reserved).
             for (int i = 0; i < ctx.count; ++i)

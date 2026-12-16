@@ -44,6 +44,8 @@
                  Background="Transparent" Foreground="#111827" BorderThickness="0" Padding="0"
                  FontSize="22" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                  SelectionBrush="#6F9DE1" SpellCheck.IsEnabled="False" AutomationProperties.Name="试打正文"/>
+        <Path x:Name="ReadingLine" IsHitTestVisible="False" Stroke="{Binding Foreground, ElementName=Editor}"
+              Opacity="0.72" StrokeThickness="1" Stretch="None" SnapsToDevicePixels="True"/>
         <TextBlock x:Name="Guide" IsHitTestVisible="False" Margin="5,3,0,0" Foreground="#748092" FontSize="16"
                    Text="直接输入拼音，比如 nihao，然后按空格选词。" TextWrapping="Wrap"/>
       </Grid>

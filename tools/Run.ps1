@@ -56,6 +56,17 @@ if ($Preview -or $CheckWindow -or $PrepareService) {
     [IO.File]::WriteAllLines((Join-Path $userDir 'chumo_pinyin.custom.yaml'), [string[]]@(
         'patch:', '  translator/enable_user_dict: false', '  menu/page_size: 5'
     ), $Utf8)
+    if ($CheckWindow) {
+        # Deterministic multi-page fixture, never copied to the user profile.
+        [IO.File]::WriteAllLines((Join-Path $userDir 'chumo_private.txt'), [string[]]@(
+            "明天上午我们一起去图书馆学习吧`tvcs`t500",
+            "明天上午我们一起去图书馆看书吧`tvcs`t400",
+            "明天上午我们一起去图书馆复习吧`tvcs`t300",
+            "明天上午我们一起去图书馆借书吧`tvcs`t200",
+            "明天上午我们一起去图书馆自习吧`tvcs`t100",
+            "明天上午我们一起去图书馆学习吧，中午在学校附近吃饭，下午再去公园散步看日落。`tvcc`t100"
+        ), $Utf8)
+    }
 } else {
     [IO.File]::WriteAllLines((Join-Path $userDir 'chumo_pinyin.custom.yaml'), [string[]]@(
         'patch:', '  "chumo_next/版本管理": "自定联想"'
@@ -117,7 +128,7 @@ if ($PrepareService) {
                 if ($bits -eq 64 -and ![Environment]::Is64BitOperatingSystem) { continue }
                 & (Join-Path $runDir "Test$bits.exe")
                 if ($LASTEXITCODE) { throw "TSF $bits 位测试失败" }
-                foreach ($view in 'spelling', 'preview', 'panel') {
+                foreach ($view in 'spelling', 'preview', 'panel', 'long', 'sentence') {
                     $actual = Join-Path $runDir "tsf-$view.png"
                     $expected = Join-Path $runDir "$view.png"
                     if ((Get-ChumoHash $actual) -ne (Get-ChumoHash $expected)) {
@@ -125,7 +136,7 @@ if ($PrepareService) {
                     }
                     [IO.File]::Move($actual, (Join-Path $runDir "tsf$bits-$view.png"))
                 }
-                Write-Host "TSF $bits 位全拼、联想和设置截图与试打完全一致。"
+                Write-Host "TSF $bits 位全拼、联想、设置、长词分页和整句截图与试打完全一致。"
             }
         } finally {
             if (!$hostApp.HasExited) { & (Join-Path $runDir 'Test32.exe') close }

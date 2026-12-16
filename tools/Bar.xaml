@@ -146,25 +146,45 @@
   </Window.Resources>
   <Border x:Name="Glass" Width="582" Background="{DynamicResource Base}" SnapsToDevicePixels="True">
     <StackPanel>
-      <Grid x:Name="Strip" Height="68" Background="Transparent">
+      <Grid x:Name="Strip" MinHeight="68" Background="Transparent">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <!-- Keep both rules inside the strip. The selection overlays the bottom rule. -->
-        <Border x:Name="TopLine" Grid.ColumnSpan="3" Style="{StaticResource StripLine}" VerticalAlignment="Top"/>
-        <Border x:Name="BottomLine" Grid.ColumnSpan="3" Style="{StaticResource StripLine}" VerticalAlignment="Bottom"/>
-        <TextBlock x:Name="Spelling" FontFamily="Segoe UI" FontWeight="Medium" FontSize="16" Foreground="{DynamicResource Ink}"
-                   MinWidth="76" MaxWidth="132" Margin="20,0,5,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        <Grid x:Name="Words" Grid.Column="1" Margin="0,0,10,0"/>
+        <Border x:Name="TopLine" Grid.ColumnSpan="4" Style="{StaticResource StripLine}" VerticalAlignment="Top"/>
+        <Border x:Name="BottomLine" Grid.ColumnSpan="4" Style="{StaticResource StripLine}" VerticalAlignment="Bottom"/>
+        <Path x:Name="NextMark" Width="20" Height="20" Margin="16,0,2,0" Stretch="Uniform"
+              Fill="{DynamicResource Dim}" Visibility="Collapsed" AutomationProperties.Name="下一词联想"
+              Data="M8 4 Q9 11 16 12 Q9 13 8 20 Q7 13 0 12 Q7 11 8 4 Z M16 0 Q16.6 3.4 20 4 Q16.6 4.6 16 8 Q15.4 4.6 12 4 Q15.4 3.4 16 0 Z"/>
+        <Grid x:Name="Words" Grid.Column="1" Margin="4,0,6,0"/>
         <TextBlock x:Name="Idle" Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center"
-                   FontSize="17" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis"/>
-        <Button Grid.Column="2" x:Name="Gear" Width="52" Height="44" Padding="0" AutomationProperties.Name="设置"
+                   FontSize="17" Foreground="{DynamicResource Dim}"/>
+        <StackPanel x:Name="Paging" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed">
+          <Button x:Name="Prev" Width="30" Height="44" Padding="0" AutomationProperties.Name="上一页"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+            <Path Stroke="{DynamicResource Dim}" StrokeThickness="1.6" Data="M6,0 L0,6 6,12"/>
+          </Button>
+          <Button x:Name="Next" Width="30" Height="44" Padding="0" AutomationProperties.Name="下一页"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+            <Path Stroke="{DynamicResource Dim}" StrokeThickness="1.6" Data="M0,0 L6,6 0,12"/>
+          </Button>
+        </StackPanel>
+        <Button Grid.Column="3" x:Name="Gear" Width="52" Height="44" Padding="0" AutomationProperties.Name="设置"
                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
           <Path Stroke="{DynamicResource Dim}" StrokeThickness="1.65" StrokeLineJoin="Round"
                 Width="19" Height="19" Stretch="Uniform"
                 Data="M10,2.3 H14 L14.65,4.62 16.55,5.72 18.91,5.14 20.91,8.6 19.21,10.36 19.21,13.64 20.91,15.4 18.91,18.86 16.55,18.28 14.65,19.38 14,21.7 10,21.7 9.35,19.38 7.45,18.28 5.09,18.86 3.09,15.4 4.79,13.64 4.79,10.36 3.09,8.6 5.09,5.14 7.45,5.72 9.35,4.62 Z M15.3,12 A3.3,3.3 0 1 1 8.7,12 A3.3,3.3 0 1 1 15.3,12 Z"/>
         </Button>
+        <!-- Some applications reject a TSF composition or have a selection
+             that must remain untouched. Keep that fallback outside the bar. -->
+        <Popup x:Name="Floating" PlacementTarget="{Binding ElementName=Strip}" Placement="Top"
+               VerticalOffset="-4" AllowsTransparency="True" Focusable="False" IsHitTestVisible="False">
+          <Border Background="{DynamicResource Base}" Padding="7,3">
+            <TextBlock x:Name="Reading" FontFamily="Segoe UI" FontSize="16" Foreground="{DynamicResource Ink}"
+                       TextDecorations="Underline" TextWrapping="Wrap"/>
+          </Border>
+        </Popup>
       </Grid>
       <Border x:Name="Panel" Visibility="Collapsed" Padding="20,0,20,18">
           <Grid Margin="0,16,0,15">

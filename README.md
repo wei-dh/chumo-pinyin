@@ -2,7 +2,7 @@
 
 [![Windows 测试](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml) · [下载最新版本](https://github.com/wei-dh/chumo-pinyin/releases/latest) · [更新日志](CHANGELOG.md)
 
-初墨是 Windows 简体中文全拼输入法，使用 Rime 引擎和朙月拼音词库。试打和独立版 Windows 输入服务都用 [同一扇候选窗](tools/Bar.xaml) 和 [同一套选词逻辑](tools/Preview.cs)。输入拼音时在左侧显示拼音，选词后原位换成下一词联想。
+初墨是 Windows 简体中文全拼输入法，使用 Rime 引擎和朙月拼音词库。试打和独立版 Windows 输入服务都用 [同一扇候选窗](tools/Bar.xaml) 和 [同一套选词逻辑](tools/Preview.cs)。拼音在正文光标处按音节显示，例如 `ni'hao`。按空格，拼音变为「你好」，候选栏左端出现星芒，提示可以接着选联想词。
 
 ![正在输入 nihao 的单行全拼候选栏](docs/spelling.png)
 
@@ -19,6 +19,12 @@
 ### 候选栏与设置
 
 试打和通过 `install.cmd` 安装的独立版都使用直角磨砂候选栏。上下各一条 35% 不透明度的细线，左右无边框。首选词加粗，下方的亮条与底线齐平。首次使用默认深色、21 px 字号和 48% 背景透明度。已有设置会保留，实际透出的底色取决于光标下方的应用背景。
+
+连续输入 `jintianwanshangwomenyiqiquchifanba`，可以看到整句候选。长词保持设定字号，候选栏先按词宽展开，超过可用宽度再按整词分页。单个候选超过一页宽时会换行。每页从 1 重新编号，空格选择当前页首项。点击出现的翻页箭头，或按 `Page Up`、`Page Down` 翻页。
+
+![长句候选示例](docs/sentence.png)
+
+独立版在支持 Windows TSF 组合输入的应用中显示行内拼音，下划线样式由应用决定。遇到选中文字或应用拒绝行内组合时，拼音临时浮在候选栏外，直到选词才替换选区。`Esc` 取消，回车输入原始按键，不会写入自动添加的分隔符。
 
 只有输入拼音、显示联想或打开设置时才出现候选栏。右侧只显示齿轮，点击或按 `Ctrl + ,` 可调透明度、磨砂、配色、字号、字体、序号和联想。再点齿轮或按 `Esc` 收起。偏好存放在 `%LOCALAPPDATA%\ChumoPinyin\appearance.txt`，试打和独立版下次获得输入焦点时沿用。系统不支持磨砂时保留透明底色。
 
@@ -85,7 +91,7 @@ patch:
 
 ## 升级与移除
 
-- 从 0.4.0 升级时，保存正在编辑的内容，关闭旧试打窗口，解压新版并运行 `install.cmd`。安装器会向当前登录会话里的旧版初墨发送退出请求，再启动新版。若某个应用仍在使用旧组件，重新打开该应用后再切换到「初墨拼音」。
+- 从 0.4 系列升级时，保存正在编辑的内容，关闭旧试打窗口，解压新版并运行 `install.cmd`。安装器会向当前登录会话里的旧版初墨发送退出请求，再启动新版。若某个应用仍在使用旧组件，重新打开该应用后再切换到「初墨拼音」。
 - 从 0.3 升级时安装新版本并切换到「初墨拼音」。原有的小狼毫方案可以保留。若要沿用私人词条，可将原用户目录中的 `chumo_private.txt` 合并到独立版的用户目录。保留独立版配置中的 `menu/page_size: 5`。
 - 运行 `uninstall.cmd` 注销本版本系统组件、移除快捷方式和已安装的文件。个人词库和偏好保留在 `%LOCALAPPDATA%\ChumoPinyin`。若组件被应用占用，重启后再次运行卸载脚本。
 - 下载后如遇脚本被阻止，请先核对 ZIP 与发布页附带的 SHA-256，再根据 Windows 的提示处理。

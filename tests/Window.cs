@@ -14,12 +14,19 @@ internal sealed partial class Preview
         if (!ok) throw new Exception(message);
     }
 
+    TextBlock WordAt(int index)
+    {
+        var cell = (Grid)((Button)words.Children[index]).Content;
+        var content = (StackPanel)cell.Children[0];
+        return (TextBlock)content.Children[content.Children.Count - 1];
+    }
+
     void CheckStrip()
     {
         var strip = Get<Grid>("Strip");
         Require(glass.CornerRadius == new CornerRadius(0) && panel.CornerRadius == new CornerRadius(0)
             && glass.BorderThickness == new Thickness(0), "候选栏不能有圆角或外边框");
-        Require(glass.Width == 582 && strip.Height == 68 && strip.ColumnDefinitions.Count == 3,
+        Require(glass.Width >= Math.Min(582, widthLimit) && glass.Width <= widthLimit && strip.MinHeight == 68 && strip.ColumnDefinitions.Count == 4,
             "单行尺寸或齿轮分隔发生变化");
         Require(Open || glass.ActualHeight == strip.ActualHeight, "背景越过横线");
         foreach (var name in new[] { "TopLine", "BottomLine" })
@@ -33,6 +40,12 @@ internal sealed partial class Preview
                 "上下线必须在直角处贴边");
         }
         var first = (Grid)((Button)words.Children[0]).Content;
+        for (int i = 0; i < words.Children.Count; ++i)
+        {
+            var word = WordAt(i);
+            Require(word.FontSize == 16 + fontPx.SelectedIndex && word.TextTrimming == TextTrimming.None &&
+                word.ActualWidth > 0 && word.ActualHeight <= strip.ActualHeight, "候选字号或完整性错误");
+        }
         var active = (Border)first.Children[1];
         Require(active.CornerRadius == new CornerRadius(0) && active.Height == 3 &&
             Math.Abs(active.TranslatePoint(new Point(0, active.ActualHeight), glass).Y - strip.ActualHeight) < .01,
@@ -76,6 +89,9 @@ internal sealed partial class Preview
     {
         string dir = AppDomain.CurrentDomain.BaseDirectory;
         if (code == "nihao") Snapshot(Path.Combine(dir, "tsf-spelling.png"));
+        if (code == "jintianwanshangwomenyiqiquchifanba") Snapshot(Path.Combine(dir, "tsf-sentence.png"));
+        if (code == "shurufa") Require(floating.IsOpen && floatingReading, "替换选区时应显示独立拼音提示");
+        if (code == "vcs" && pageStart == 0) Snapshot(Path.Combine(dir, "tsf-long.png"));
         if (committed != "你好") return;
         Snapshot(Path.Combine(dir, "tsf-preview.png"));
         gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -119,13 +135,77 @@ internal sealed partial class Preview
         Require(window.IsVisible && new WindowInteropHelper(window).Handle != IntPtr.Zero, "未弹出真实候选窗");
         Require(FocusManager.GetFocusedElement(editorWindow) == editor, "候选窗夺取了编辑焦点");
         Require(code == "nihao" && !showingNext && words.Children.Count == 5, "全拼候选错误");
+        Require(preedit == "ni'hao" && editor.GetLineText(0) == preedit && editor.CaretIndex == preedit.Length &&
+            !nextMark.IsVisible && !floating.IsOpen && readingLine.Data != null && !readingLine.Data.IsEmpty(),
+            "拼音应在正文光标处");
         Snapshot(Path.Combine(folder, "spelling.png"));
         Press(Key.Space);
-        Require(editor.Text == "你好" && showingNext, "没有把拼音送入正文");
+        Require(editor.Text == "你好" && showingNext && nextMark.IsVisible && readingLine.Data == null,
+            "没有把拼音送入正文");
         Snapshot(path);
         gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Require(Open, "齿轮未打开面板");
         Snapshot(Path.Combine(folder, "panel.png"));
+        Press(Key.Escape);
+        Press(Key.Escape);
+        editor.Select(0, 2);
+        TypeCode("shi");
+        Require(floating.IsOpen && editor.SelectedText == "你好" && editor.Text == "你好",
+            "替换选区时保留原文，在候选栏外显示拼音");
+        Press(Key.PageDown);
+        Require(ime.Page == 1, "引擎下一页");
+        Press(Key.PageUp);
+        Require(ime.Page == 0, "引擎上一页");
+        Press(Key.Escape);
+        Require(editor.Text == "你好" && editor.SelectedText == "你好", "取消时应还原选区");
+        editor.Clear();
+        TypeCode("jintianwanshangwomenyiqiquchifanba");
+        Require(preedit.Replace("'", "") == code && editor.GetLineText(0) == preedit, "长拼音被截断");
+        Snapshot(Path.Combine(folder, "sentence.png"));
+        Press(Key.Back);
+        Require(preedit.Replace("'", "") == code, "长拼音退格");
+        Press(Key.Escape);
+        Require(editor.Text == "", "取消后有残留拼音");
+        TypeCode("vcs");
+        Require(pageCount == 5 && pageEnd < pageCount && glass.Width > NormalWidth, "长词应扩宽并分页");
+        Snapshot(Path.Combine(folder, "long.png"));
+        string[] all = ime.Candidates();
+        int seen = 0;
+        do
+        {
+            Require(pageStart == seen, "候选分页遗漏或重复");
+            for (int i = 0; i < words.Children.Count; ++i) Require(WordAt(i).Text == all[seen++], "翻页顺序");
+            if (seen < all.Length) Press(Key.PageDown);
+        } while (seen < all.Length);
+        while (pageStart != 0)
+        {
+            int old = pageStart;
+            Press(Key.PageUp);
+            Require(pageStart < old, "上一页未移动");
+        }
+        next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        int selected = pageStart;
+        Require(selected > 0, "箭头翻页失败");
+        Press(Key.Space);
+        Require(editor.Text == all[selected], "翻页后空格选词错误");
+        Reset();
+        editor.Clear();
+        TypeCode("vcs");
+        Press(Key.OemPlus);
+        ((Button)words.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(editor.Text == all[selected], "翻页后鼠标选词错误");
+        Reset();
+        editor.Clear();
+        TypeCode("vcc");
+        Snapshot(Path.Combine(folder, "wrapped.png"));
+        Require(WordAt(0).Text.EndsWith("看日落。") && Get<Grid>("Strip").ActualHeight > 68, "超长单项应换行");
+        Press(Key.Escape);
+        TypeCode("jintianwanshangwomenyiqiquchifanbajintianwanshangwomenyiqiquchifanba");
+        Require(code.Length > 64 && preedit.Replace("'", "") == code && editor.LineCount >= 2, "长拼音应随正文换行");
+        Press(Key.Escape);
+        TypeCode("nihao");
+        Press(Key.Space);
+        gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         trans.Value = 35;
         Require(Math.Abs(glass.Background.Opacity - .65) < .01, "透明度未生效");
         theme.SelectedIndex = 1;
@@ -160,6 +240,11 @@ internal sealed partial class Preview
         Require(!window.IsVisible, "空闲状态应隐藏弹窗");
         prediction.IsChecked = true;
         prediction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        numbers.IsChecked = true;
+        TypeCode("vcs");
+        Require(WordAt(0).FontSize == 28 && pageEnd < 5, "字号应固定为 28 px");
+        Snapshot(Path.Combine(folder, "large.png"));
+        Press(Key.Escape);
         window.Close();
         editorWindow.Close();
         // Run the service comparison with the same preferences as the editor snapshots.
