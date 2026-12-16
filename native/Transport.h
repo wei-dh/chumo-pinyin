@@ -20,6 +20,13 @@ struct Handle {
 };
 
 inline bool Transfer(HANDLE pipe, bool writing, void *data, DWORD length) {
+#ifdef CHUMO_TEST
+    // The verification host also rasterizes and writes several PNGs during
+    // one synchronous edit on the software-rendered Windows runner.
+    constexpr DWORD timeout = 5000;
+#else
+    constexpr DWORD timeout = 450;
+#endif
     Handle event{CreateEventW(nullptr, TRUE, FALSE, nullptr)};
     if (!event.value) return false;
     BYTE *cursor = static_cast<BYTE *>(data);
@@ -32,7 +39,7 @@ inline bool Transfer(HANDLE pipe, bool writing, void *data, DWORD length) {
                             : ReadFile(pipe, cursor, length, &n, &request);
         if (!done) {
             if (GetLastError() != ERROR_IO_PENDING) return false;
-            if (WaitForSingleObject(event.value, 450) != WAIT_OBJECT_0) {
+            if (WaitForSingleObject(event.value, timeout) != WAIT_OBJECT_0) {
                 CancelIoEx(pipe, &request);
                 GetOverlappedResult(pipe, &request, &n, TRUE);
                 return false;

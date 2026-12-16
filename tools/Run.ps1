@@ -148,15 +148,23 @@ if ($PrepareService) {
             try {
                 $log = Join-Path $runDir "test$bits.log"
                 $client = Start-Process -FilePath (Join-Path $runDir "Test$bits.exe") -WorkingDirectory $runDir -WindowStyle Hidden -PassThru -RedirectStandardError $log -ArgumentList "upgrade $($hostApp.Id)"
+                # Windows PowerShell can lose ExitCode for a redirected process
+                # if the handle is first requested after that process has exited.
+                $null = $client.Handle
                 while (!$client.HasExited -and !$hostApp.WaitForExit(100)) { }
                 if (!$hostApp.HasExited -or $hostApp.ExitCode) {
-                    throw "TSF $bits 位升级前测试失败 $([IO.File]::ReadAllText($log))"
+                    if ($client.HasExited) { $client.WaitForExit() }
+                    throw "TSF $bits 位升级前测试失败，退出码 $($client.ExitCode) $([IO.File]::ReadAllText($log))"
                 }
                 $hostApp = Start-ChumoFixture $next
-                if (!$client.WaitForExit(30000) -or $client.ExitCode) {
-                    throw "TSF $bits 位升级后测试失败 $([IO.File]::ReadAllText($log))"
+                if (!$client.WaitForExit(60000)) { throw "TSF $bits 位升级后测试超时" }
+                $client.WaitForExit()
+                if ($client.ExitCode -ne 0) {
+                    throw "TSF $bits 位升级后测试失败，退出码 $($client.ExitCode) $([IO.File]::ReadAllText($log))"
                 }
-                if (!$hostApp.WaitForExit(5000) -or $hostApp.ExitCode) { throw '测试服务未正常退出' }
+                if (!$hostApp.WaitForExit(10000) -or $hostApp.ExitCode) {
+                    throw "测试服务未正常退出 $($hostApp.ExitCode) $([IO.File]::ReadAllText($log))"
+                }
                 foreach ($view in 'spelling', 'preview', 'panel', 'long', 'sentence') {
                     $actual = Join-Path $runDir "tsf-$view.png"
                     $expected = Join-Path $runDir "$view.png"

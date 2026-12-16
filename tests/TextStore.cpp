@@ -99,7 +99,7 @@ struct Store final : ITextStoreACP {
 };
 
 bool ready() {
-    for (int i = 0; i < 300 && !chumo::Available(); ++i) Sleep(50);
+    for (int i = 0; i < 900 && !chumo::Available(); ++i) Sleep(50);
     return chumo::Available();
 }
 
@@ -186,7 +186,8 @@ int main(int argc, char **argv) {
         chumo::Handle first{OpenProcess(SYNCHRONIZE, FALSE, strtoul(argv[2], nullptr, 10))};
         chumo::Reply reply;
         CHECK(first.value && chumo::Exchange(dll, nullptr, 258, {}, reply));
-        CHECK(WaitForSingleObject(first.value, 10000) == WAIT_OBJECT_0 && ready());
+        CHECK(WaitForSingleObject(first.value, 10000) == WAIT_OBJECT_0);
+        CHECK(ready());
         WCHAR path[MAX_PATH];
         auto n = GetFullPathNameW(sizeof(void *) == 8 ? L"..\\2.0.0\\Chumo64.dll" :
             L"..\\2.0.0\\Chumo32.dll", MAX_PATH, path, nullptr);
