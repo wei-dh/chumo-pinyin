@@ -6,6 +6,10 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Interop;
+using System.Windows.Automation;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
 
 internal sealed partial class Preview
 {
@@ -88,6 +92,12 @@ internal sealed partial class Preview
     void CheckServiceFrame(string committed)
     {
         string dir = AppDomain.CurrentDomain.BaseDirectory;
+        if (code == "vclip")
+        {
+            gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ChooseSample();
+            ClickControl("PasteSelection");
+        }
         if (code == "nihao") Snapshot(Path.Combine(dir, "tsf-spelling.png"));
         if (code == "jintianwanshangwomenyiqiquchifanba") Snapshot(Path.Combine(dir, "tsf-sentence.png"));
         if (code == "shurufa") Require(floating.IsOpen && floatingReading, "替换选区时应显示独立拼音提示");
@@ -96,7 +106,155 @@ internal sealed partial class Preview
         Snapshot(Path.Combine(dir, "tsf-preview.png"));
         gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Snapshot(Path.Combine(dir, "tsf-panel.png"));
+        ChooseSample(dir, "tsf-");
         gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    static ClipPage SampleClips()
+    {
+        var page = new ClipPage();
+        page.Add(new ClipItem("今天我们一起去图书馆学习，晚上六点见！"));
+        page.Add(ClipItem.FileName(@"C:\Private\项目计划 v2.docx"));
+        page.Add(ClipItem.FileName(@"D:\Images\山间日落.jpg"));
+        page.Add(new ClipItem("会议室 B302\r\n请带上笔记本。"));
+        return page;
+    }
+
+    void ClickControl(string name)
+    {
+        Get<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    void PickToken(string token)
+    {
+        foreach (Button b in Get<WrapPanel>("Tokens").Children)
+            if (AutomationProperties.GetName(b) == token)
+            {
+                b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                return;
+            }
+        throw new Exception("没有可选的词 " + token);
+    }
+
+    void ClickClipAction(int index, int action)
+    {
+        var row = (Border)Get<StackPanel>("ClipRows").Children[index];
+        var buttons = (StackPanel)((Grid)row.Child).Children[2];
+        ((Button)buttons.Children[action]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    void ChooseSample(string dir = null, string prefix = "")
+    {
+        ClickControl("ClipTab");
+        Require(Get<StackPanel>("ClipRows").Children.Count == 4, "剪贴板列表");
+        if (dir != null) Snapshot(Path.Combine(dir, prefix + "clipboard.png"));
+        ClickClipAction(0, 0);
+        Require(!Get<Button>("PasteSelection").IsEnabled, "未选时不应粘贴");
+        // Chinese segmentation dictionaries differ between Windows images.
+        // The same input can always be selected in character mode.
+        var words = ClipWords.Split(splitSource, false);
+        if (!words.Contains("图书馆") || !words.Contains("今天") || !words.Contains("去"))
+        {
+            ClickControl("ByChar");
+            foreach (char c in "图书馆去今天") PickToken(c.ToString());
+        }
+        else { PickToken("图书馆"); PickToken("去"); PickToken("今天"); }
+        Require(chosenText == "今天去图书馆", "乱序选择应保持原文顺序");
+        if (dir != null) Snapshot(Path.Combine(dir, prefix + "split.png"));
+    }
+
+    void CheckClips()
+    {
+        var frame = new DispatcherFrame();
+        Exception error = null;
+        window.Dispatcher.BeginInvoke(new Action(async delegate {
+            try { await CheckDataFormats(); }
+            catch (Exception ex) { error = ex; }
+            finally { frame.Continue = false; }
+        }));
+        Dispatcher.PushFrame(frame);
+        if (error != null) throw error;
+        var page = SampleClips();
+        Require(page.Items[1].Value == "项目计划 v2.docx" && page.Items[1].Kind == "文件" &&
+            page.Items[2].Value == "山间日落.jpg" && page.Items[2].Kind == "图片", "不得保留文件路径");
+        page.Add(new ClipItem(page.Items[0].Value));
+        Require(page.Items.Count == 4, "当前文字与历史重复");
+        const string mixed = "中英  Hello, world!\r\n12.50\t👍🏽👩‍💻e\u0301";
+        foreach (bool chars in new[] { false, true })
+            Require(String.Concat(ClipWords.Split(mixed, chars)) == mixed, "分词后必须能逐字还原");
+        Require(ClipWords.Split(mixed, true).Contains("👩‍💻") && ClipWords.Split(mixed, true).Contains("👍🏽"),
+            "不应将组合表情拆开");
+        editor.Text = "左旧右";
+        editor.Select(1, 1);
+        Require(EditorKey(Key.OemComma, ModifierKeys.Control), "设置快捷键未生效");
+        ChooseSample();
+        ClickControl("ByChar");
+        Require(chosenText == "今天去图书馆", "切到按字后丢失选择");
+        PickToken("天");
+        Require(chosenText == "今去图书馆", "取消选择");
+        ClickControl("PickNone");
+        ClickControl("PickAll");
+        Require(chosenText == page.Items[0].Value, "全选不能丢失标点");
+        ClickControl("PickNone");
+        PickToken("今"); PickToken("天");
+        ClickControl("PasteSelection");
+        Require(editor.Text == "左今天右" && State == 0 && !window.IsVisible && pendingPaste == null &&
+            Get<StackPanel>("ClipRows").Children.Count == 0, "粘贴应仅替换选区并释放列表");
+        Require(editor.Undo() && editor.Text == "左旧右", "剪贴板粘贴应只需一次撤销");
+        editor.Clear();
+        TypeCode("ni");
+        ClickControl("Gear");
+        ClickControl("ClipTab");
+        ClickClipAction(3, 1);
+        Require(editor.Text == page.Items[3].Value && State == 0, "整段粘贴应替换未上屏拼音并保留换行");
+        editor.Clear();
+        ClickControl("Gear");
+        ClickControl("ClipTab");
+        ClickClipAction(2, 0);
+        Require(editor.Text == "山间日落.jpg", "粘贴文件名不应泄露路径");
+        editor.Clear();
+        ClickControl("Gear");
+        ClickControl("ClipTab");
+        BeginSplit(new String('甲',254) + "👩‍💻后");
+        Require(clipBreaks[1] == 254, "不应在组合表情中间分页");
+        ClickControl("PickAll");
+        ClickControl("ClipNext");
+        Require(chosenText == splitSource, "长文本翻页或表情边界");
+        ClickControl("ClipBack");
+        BeginSplit(new String('字', 4097));
+        ClickControl("PickAll");
+        Require(!Get<Button>("PasteSelection").IsEnabled, "超长粘贴必须提示，不能静默截断");
+        Reset();
+        Require(!Feed(PasteCommand) && editor.Text == "" && chosenText == null, "失焦后不能粘贴");
+        Console.WriteLine("Clipboard names, composition, selection, Unicode, pagination and paste passed.");
+    }
+
+    static async Task CheckDataFormats()
+    {
+        const string sample = "初墨测试\r\n第二行";
+        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        package.SetText(sample);
+        var history = new ClipPage();
+        await history.AddHistory(package.GetView(), true, DateTimeOffset.Now);
+        Require(history.Items.Count == 1 && history.Items[0].Value == sample, "无法读取 WinRT 文字格式");
+
+        // Only the disposable GitHub-hosted runner may use a live clipboard.
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+            Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted") return;
+        Clipboard.SetText(sample);
+        var page = await ClipPage.Read(CancellationToken.None);
+        Require(page.Items.Count > 0 && page.Items[0].Value == sample, "系统剪贴板文字");
+        var files = new System.Collections.Specialized.StringCollection();
+        files.Add(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "clipboard.png"));
+        files.Add(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Chumo.exe"));
+        Clipboard.SetFileDropList(files);
+        page = await ClipPage.Read(CancellationToken.None);
+        Require(page.Items.Count > 1 && page.Items[0].Value == "clipboard.png" &&
+            page.Items[1].Value == "Chumo.exe", "系统剪贴板多文件");
+        Clipboard.SetImage(new WriteableBitmap(4,4,96,96,PixelFormats.Bgra32,null));
+        page = await ClipPage.Read(CancellationToken.None);
+        Require(page.Items.Count > 0 && page.Items[0].Kind == "图片" && page.Items[0].Generated, "无文件名位图");
+        Console.WriteLine("Native clipboard text, file drop and bitmap passed on disposable runner.");
     }
 
     void TypeCode(string text)
@@ -152,6 +310,7 @@ internal sealed partial class Preview
         gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Require(Open, "齿轮未打开面板");
         Snapshot(Path.Combine(folder, "panel.png"));
+        ChooseSample(folder);
         Press(Key.Escape);
         Press(Key.Escape);
         editor.Select(0, 2);
@@ -262,6 +421,7 @@ internal sealed partial class Preview
         Require(WordAt(0).FontSize == 28 && pageEnd < 5, "字号应固定为 28 px");
         Snapshot(Path.Combine(folder, "large.png"));
         Press(Key.Escape);
+        CheckClips();
         window.Close();
         editorWindow.Close();
         // Run the service comparison with the same preferences as the editor snapshots.

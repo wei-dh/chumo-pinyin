@@ -180,6 +180,15 @@ int main(int argc, char **argv) {
     eat = TRUE;
     OK(keys->OnTestKeyDown(ctx, VK_SPACE, 0, &eat));
     CHECK(!eat);
+    // In the fixture this spelling opens the actual settings/clipboard UI
+    // and clicks Paste. Dispatch the normal callback in the client apartment.
+    const auto original = store.text;
+    CHECK(type("VCLIP"));
+    MSG click{};
+    CHECK(PeekMessageW(&click, nullptr, chumo::clickMessage, chumo::clickMessage, PM_REMOVE));
+    DispatchMessageW(&click);
+    CHECK(store.text == original + L"今天去图书馆");
+    CHECK(!PeekMessageW(&click, nullptr, chumo::clickMessage, chumo::clickMessage, PM_REMOVE));
     if (argc == 3 && !strcmp(argv[1], "upgrade")) {
         // Keep the same apartment, input processor, document and focus. Only
         // the isolated renderer exits. The runner launches its replacement.

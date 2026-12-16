@@ -12,6 +12,8 @@
     <SolidColorBrush x:Key="Rule" Color="#29131B2D"/>
     <SolidColorBrush x:Key="Wash" Color="#16131B2D"/>
     <SolidColorBrush x:Key="Base" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Accent" Color="#205AA1"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
     <Style TargetType="Button">
       <Setter Property="Focusable" Value="False"/>
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
@@ -35,10 +37,19 @@
               <Trigger Property="IsPressed" Value="True">
                 <Setter TargetName="Hover" Property="Background" Value="{DynamicResource Rule}"/>
               </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45"/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+    </Style>
+    <Style x:Key="ClipAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
     </Style>
     <Style x:Key="StripLine" TargetType="Border">
       <Setter Property="Height" Value="1"/>
@@ -186,8 +197,33 @@
           </Border>
         </Popup>
       </Grid>
-      <Border x:Name="Panel" Visibility="Collapsed" Padding="20,0,20,18">
-          <Grid Margin="0,16,0,15">
+      <Border x:Name="Panel" Visibility="Collapsed" Padding="20,0,20,12">
+        <StackPanel>
+          <Grid Height="46" Margin="0,2,0,0">
+            <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource Rule}"/>
+            <StackPanel Orientation="Horizontal">
+              <Grid>
+                <Button x:Name="GeneralTab" Content="输入设置" Style="{StaticResource ClipAction}" Padding="3,5" FontSize="14"/>
+                <Border x:Name="GeneralLine" VerticalAlignment="Bottom" Height="2" Background="{DynamicResource Accent}"/>
+              </Grid>
+              <Grid Margin="21,0,0,0">
+                <Button x:Name="ClipTab" Style="{StaticResource ClipAction}" Padding="3,5" FontSize="14" AutomationProperties.Name="剪贴板">
+                  <StackPanel Orientation="Horizontal">
+                    <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"
+                          VerticalAlignment="Center" Margin="0,0,7,0" StrokeLineJoin="Round"
+                          Data="M4,2 H1 V16 H13 V2 H10 M4,1 H10 V4 H4 Z M4,8 H10 M4,11 H8"/>
+                    <TextBlock Text="剪贴板"/>
+                  </StackPanel>
+                </Button>
+                <Border x:Name="ClipLine" VerticalAlignment="Bottom" Height="2" Background="{DynamicResource Accent}"/>
+              </Grid>
+            </StackPanel>
+            <StackPanel x:Name="ClipTools" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
+              <TextBlock x:Name="ClipCount" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" FontSize="12"/>
+              <Button x:Name="ClipRefresh" Content="刷新" Style="{StaticResource ClipAction}" Margin="6,0,0,0"/>
+            </StackPanel>
+          </Grid>
+          <Grid x:Name="GeneralPane" Margin="0,16,0,4">
             <Grid.ColumnDefinitions>
               <ColumnDefinition/><ColumnDefinition Width="45"/><ColumnDefinition/>
             </Grid.ColumnDefinitions>
@@ -221,6 +257,52 @@
               </Grid>
             </StackPanel>
           </Grid>
+          <StackPanel x:Name="ClipPane" Visibility="Collapsed">
+            <Grid>
+              <ScrollViewer x:Name="ClipScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                            Focusable="False" Height="220">
+                <StackPanel x:Name="ClipRows"/>
+              </ScrollViewer>
+              <TextBlock x:Name="ClipEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="15"
+                         Foreground="{DynamicResource Dim}"/>
+            </Grid>
+            <TextBlock x:Name="ClipNotice" FontSize="12" Margin="0,9,0,0" Foreground="{DynamicResource Dim}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel x:Name="SplitPane" Visibility="Collapsed">
+            <Grid Margin="0,9,0,8">
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="ClipBack" Style="{StaticResource ClipAction}" Content="‹  返回" Padding="3,5" Margin="0,0,18,0"/>
+                <Button x:Name="ByWord" Style="{StaticResource ClipAction}" Content="按词"/>
+                <Button x:Name="ByChar" Style="{StaticResource ClipAction}" Content="按字"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="PickAll" Style="{StaticResource ClipAction}" Content="全选"/>
+                <Button x:Name="PickNone" Style="{StaticResource ClipAction}" Content="清空选择"/>
+              </StackPanel>
+            </Grid>
+            <ScrollViewer x:Name="TokenScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          MinHeight="88" MaxHeight="136" Focusable="False">
+              <WrapPanel x:Name="Tokens"/>
+            </ScrollViewer>
+            <Grid x:Name="ClipPages" Visibility="Collapsed" Margin="0,3">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button x:Name="ClipPrev" Content="上一页" Style="{StaticResource ClipAction}"/>
+                <TextBlock x:Name="ClipPageNo" VerticalAlignment="Center" Foreground="{DynamicResource Dim}"/>
+                <Button x:Name="ClipNext" Content="下一页" Style="{StaticResource ClipAction}"/>
+              </StackPanel>
+            </Grid>
+            <Border Height="1" Background="{DynamicResource Rule}" Margin="0,7,0,10"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <ScrollViewer x:Name="SelectionScroll" Focusable="False" Margin="0,0,15,0" MaxHeight="56"
+                            VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Center">
+                <TextBlock x:Name="SelectionPreview" TextWrapping="Wrap" FontSize="14"/>
+              </ScrollViewer>
+              <Button x:Name="PasteSelection" Grid.Column="1" Style="{StaticResource ClipAction}" Padding="17,8"
+                      VerticalAlignment="Center" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}"/>
+            </Grid>
+          </StackPanel>
+        </StackPanel>
       </Border>
     </StackPanel>
   </Border>

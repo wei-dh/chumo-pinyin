@@ -77,6 +77,7 @@ internal sealed partial class Preview
         for (int n = 16; n <= 28; ++n) fontPx.Items.Add(n + " px");
         ReadSettings();
         lastSaved = Settings();
+        InitClipboardPanel();
         gear.Click += delegate { ShowPanel(!Open); };
         prediction.Click += delegate {
             ime.PredictionEnabled = prediction.IsChecked == true;
@@ -163,6 +164,8 @@ internal sealed partial class Preview
         window.Resources["Rule"] = Paint(dark ? "#33FFFFFF" : "#29131B2D");
         window.Resources["Wash"] = Paint(dark ? "#20FFFFFF" : "#16131B2D");
         window.Resources["Base"] = Paint(dark ? "#151B37" : "#FFFFFF");
+        window.Resources["Accent"] = Paint(dark ? "#B5D9FF" : "#205AA1");
+        window.Resources["OnAccent"] = Paint(dark ? "#10274A" : "#FFFFFF");
         Get<TextBlock>("Percent").Text = (int)trans.Value + "%";
         var tint = (SolidColorBrush)window.Resources["Base"];
         glass.Background = new SolidColorBrush(tint.Color) { Opacity = 1.0 - trans.Value / 100.0 };
@@ -174,7 +177,7 @@ internal sealed partial class Preview
     {
         panel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         gear.Background = open ? (Brush)window.Resources["Wash"] : Brushes.Transparent;
-        if (!open) WriteSettings();
+        if (!open) { LeaveClipboard(); WriteSettings(); }
         if (refresh != null) refresh();
     }
 
@@ -312,6 +315,8 @@ internal sealed partial class Preview
     // Ordinary editing, including Ctrl+C/V and selection, stays with the target.
     bool Feed(int key)
     {
+        if (key == PasteCommand) return CommitClipboard();
+        pendingPaste = null;
         if (key == Options) { ShowPanel(!Open); return true; }
         if (Open) { ShowPanel(false); if (key == 27) return true; }
         bool handled = true;
