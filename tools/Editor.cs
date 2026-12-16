@@ -11,37 +11,39 @@ internal sealed partial class Preview
     Window editorWindow;
     TextBox editor;
     bool inserting;
-    int readingStart = -1, readingLength;
-    string originalSelection, displayed;
+    int readingStart = -1;
+    string displayed;
     System.Windows.Shapes.Path readingLine;
 
-    // Keep the entire composition in one undo group. Esc restores the
-    // original selection, and choosing a candidate replaces only the reading.
-    void ReplaceReading(string value, bool finish, bool cancel)
+    // WPF suspends its dispatcher inside a change block. Finish the block
+    // before returning from each keystroke. Remove the previous temporary
+    // edit before writing the next one, so Undo never walks through syllables.
+    void ReplaceReading(string value, bool finish)
     {
         inserting = true;
         try
         {
-            if (readingStart < 0)
+            if (readingStart >= 0)
             {
-                readingStart = editor.SelectionStart;
-                originalSelection = editor.SelectedText;
-                readingLength = editor.SelectionLength;
-                editor.BeginChange();
-            }
-            if (cancel) value = originalSelection;
-            editor.Select(readingStart, readingLength);
-            editor.SelectedText = value;
-            readingLength = value.Length;
-            displayed = finish ? null : value;
-            if (cancel) editor.Select(readingStart, readingLength);
-            else editor.CaretIndex = readingStart + readingLength;
-            if (finish)
-            {
+                int at = readingStart;
+                int length = displayed.Length;
                 readingStart = -1;
-                originalSelection = null;
-                editor.EndChange();
+                displayed = null;
+                if (editor.Undo()) editor.CaretIndex = at;
+                else
+                {
+                    editor.Select(at, length);
+                    editor.SelectedText = "";
+                }
             }
+            if (value.Length == 0) return;
+            int start = editor.SelectionStart;
+            using (editor.DeclareChangeBlock())
+            {
+                editor.SelectedText = value;
+                editor.CaretIndex = start + value.Length;
+            }
+            if (!finish) { readingStart = start; displayed = value; }
             editor.ScrollToLine(editor.GetLineIndexFromCharacterIndex(editor.CaretIndex));
         }
         finally { inserting = false; }
@@ -54,11 +56,11 @@ internal sealed partial class Preview
         if (floatingReading) return;
         if (preedit.Length > 0)
         {
-            if (preedit != displayed) ReplaceReading(preedit, false, false);
+            if (preedit != displayed) ReplaceReading(preedit, false);
         }
         else if (readingStart >= 0)
         {
-            ReplaceReading("", true, true);
+            ReplaceReading("", true);
             readingLine.Data = null;
         }
     }
@@ -68,7 +70,7 @@ internal sealed partial class Preview
         readingLine.Data = null;
         if (readingStart < 0 || !editor.IsVisible) return;
         var lines = new GeometryGroup();
-        int end = readingStart + readingLength;
+        int end = readingStart + displayed.Length;
         for (int pos = readingStart; pos < end; )
         {
             int line = editor.GetLineIndexFromCharacterIndex(pos);
@@ -96,7 +98,7 @@ internal sealed partial class Preview
             delegate { if (readingStart >= 0) UnderlineReading(); }));
         var copy = (Button)editorWindow.FindName("Copy");
         var guide = (TextBlock)editorWindow.FindName("Guide");
-        insert = delegate(string text) { ReplaceReading(text, true, false); };
+        insert = delegate(string text) { ReplaceReading(text, true); };
         refresh = delegate {
             UpdateReading();
             UnderlineReading();
@@ -124,7 +126,13 @@ internal sealed partial class Preview
         editor.TextChanged += delegate {
             copy.Content = "复制";
             guide.Visibility = editor.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (!inserting && State != 0) Reset();
+            if (!inserting && State != 0)
+            {
+                // A separate document edit owns the top of the undo stack.
+                readingStart = -1;
+                displayed = null;
+                Reset();
+            }
         };
         editor.PreviewMouseDown += delegate { Reset(); refresh(); };
         editor.PreviewKeyDown += delegate(object sender, KeyEventArgs e) {

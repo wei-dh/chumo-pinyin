@@ -110,6 +110,12 @@ internal sealed partial class Preview
             Environment.TickCount, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
         editor.RaiseEvent(args);
         Require(args.Handled, "未处理按键 " + key);
+        // A real keyboard returns control to WPF after each key. Rendering
+        // only after the whole word misses cross-event edit transactions.
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        editor.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
+            new Action(delegate { frame.Continue = false; }));
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
     }
 
     void Check(string path)
@@ -158,6 +164,15 @@ internal sealed partial class Preview
         Require(ime.Page == 0, "引擎上一页");
         Press(Key.Escape);
         Require(editor.Text == "你好" && editor.SelectedText == "你好", "取消时应还原选区");
+        editor.CaretIndex = 1;
+        TypeCode("shijie");
+        Require(editor.Text == "你shi'jie好", "行内拼音不应改变两侧正文");
+        Press(Key.Escape);
+        Require(editor.Text == "你好" && editor.CaretIndex == 1, "取消只应移除拼音");
+        TypeCode("shijie");
+        Press(Key.Space);
+        Reset();
+        Require(editor.Text == "你世界好" && editor.Undo() && editor.Text == "你好", "一次撤销应只移除刚选的词");
         editor.Clear();
         TypeCode("jintianwanshangwomenyiqiquchifanba");
         Require(preedit.Replace("'", "") == code && editor.GetLineText(0) == preedit, "长拼音被截断");
