@@ -99,6 +99,8 @@ internal sealed partial class Preview
             ClickControl("PasteSelection");
         }
         if (code == "nihao") Snapshot(Path.Combine(dir, "tsf-spelling.png"));
+        if (showingNext && ime.Page == 1 && WordAt(0).Text == "请问")
+            Snapshot(Path.Combine(dir, "tsf-next.png"));
         if (code == "jintianwanshangwomenyiqiquchifanba") Snapshot(Path.Combine(dir, "tsf-sentence.png"));
         if (code == "shurufa") Require(floating.IsOpen && floatingReading, "替换选区时应显示独立拼音提示");
         if (code == "vcs" && pageStart == 0) Snapshot(Path.Combine(dir, "tsf-long.png"));
@@ -294,7 +296,33 @@ internal sealed partial class Preview
         var folder = Path.GetDirectoryName(path);
         Require(State == 0 && editor.Text == "" && words.Children.Count == 0, "不应预填联想");
         string initialSettings = Settings();
-        Require(initialSettings == "48,1,2,0,5,1,1", "初始样式没有采用深色磨砂和 21 px 字号");
+        Require(initialSettings == "48,1,2,0,5,1,1,1", "默认外观及联想、纠错开关");
+        File.WriteAllText(settingsFile, "35,1,2,0,5,1,1");
+        ReadSettings();
+        Require(trans.Value == 35 && ime.CorrectionEnabled, "旧配置应保留原设置并开启纠错");
+        File.WriteAllText(settingsFile, initialSettings);
+        ReadSettings();
+        TypeCode("kshi");
+        Require(prev.IsVisible && next.IsVisible && !prev.IsEnabled && next.IsEnabled, "首页应常驻双箭头");
+        next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(ime.Page == 1 && prev.IsEnabled, "拼音鼠标翻页");
+        prev.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(ime.Page == 0 && !prev.IsEnabled, "拼音回到首页");
+        Press(Key.Escape);
+        TypeCode("zohngguo");
+        Require(WordAt(0).Text == "中国", "纠错候选未显示");
+        gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        correction.IsChecked = false;
+        correction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(WordAt(0).Text != "中国", "关闭纠错未立即生效");
+        Press(Key.Escape);
+        ReadSettings();
+        Require(!ime.CorrectionEnabled, "纠错偏好未保存");
+        Press(Key.Return);
+        Require(editor.Text == "zohngguo", "回车应保留原拼写");
+        editor.Clear();
+        File.WriteAllText(settingsFile, initialSettings);
+        ReadSettings();
         TypeCode("nihao");
         Require(window.IsVisible && new WindowInteropHelper(window).Handle != IntPtr.Zero, "未弹出真实候选窗");
         Require(FocusManager.GetFocusedElement(editorWindow) == editor, "候选窗夺取了编辑焦点");
@@ -307,6 +335,17 @@ internal sealed partial class Preview
         Require(editor.Text == "你好" && showingNext && nextMark.IsVisible && readingLine.Data == null,
             "没有把拼音送入正文");
         Snapshot(path);
+        Require(prev.IsVisible && next.IsVisible && !prev.IsEnabled && next.IsEnabled, "联想首页箭头");
+        next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(WordAt(0).Text == "请问" && prev.IsEnabled && next.IsEnabled && editor.Text == "你好", "联想鼠标翻页");
+        Snapshot(Path.Combine(folder, "next.png"));
+        Press(Key.PageDown);
+        Require(prev.IsEnabled && !next.IsEnabled && next.IsVisible && ime.Page == 2, "联想末页按钮状态");
+        Press(Key.PageDown);
+        Require(ime.Page == 2 && editor.Text == "你好", "联想翻页越界");
+        Press(Key.PageUp);
+        Press(Key.OemMinus);
+        Require(ime.Page == 0 && WordAt(0).Text == "呀", "联想回到首页");
         gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Require(Open, "齿轮未打开面板");
         Snapshot(Path.Combine(folder, "panel.png"));
@@ -371,6 +410,7 @@ internal sealed partial class Preview
         Reset();
         editor.Clear();
         TypeCode("vcc");
+        Require(prev.IsVisible && next.IsVisible && !prev.IsEnabled && !next.IsEnabled, "单页也显示翻页按钮");
         Snapshot(Path.Combine(folder, "wrapped.png"));
         Require(WordAt(0).Text.EndsWith("看日落。") && Get<Grid>("Strip").ActualHeight > 68, "超长单项应换行");
         Press(Key.Escape);

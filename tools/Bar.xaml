@@ -171,7 +171,7 @@
         <Grid x:Name="Words" Grid.Column="1" Margin="4,0,6,0"/>
         <TextBlock x:Name="Idle" Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center"
                    FontSize="17" Foreground="{DynamicResource Dim}"/>
-        <StackPanel x:Name="Paging" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed">
+        <StackPanel x:Name="Paging" Grid.Column="2" Orientation="Horizontal">
           <Button x:Name="Prev" Width="30" Height="44" Padding="0" AutomationProperties.Name="上一页"
                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
             <Path Stroke="{DynamicResource Dim}" StrokeThickness="1.6" Data="M6,0 L0,6 6,12"/>
@@ -246,8 +246,9 @@
             <Border Grid.Column="1" Width="1" Background="{DynamicResource Rule}" Margin="0,3,0,6"/>
             <StackPanel Grid.Column="2">
               <TextBlock Text="候选词" FontSize="14" FontWeight="Bold" Height="30"/>
-              <CheckBox x:Name="Prediction" Content="下一词联想" Height="44"/>
-              <CheckBox x:Name="Numbers" Content="显示候选序号" Height="44"/>
+              <CheckBox x:Name="Prediction" Content="下一词联想" Height="30"/>
+              <CheckBox x:Name="Correction" Content="拼音纠错" Height="30"/>
+              <CheckBox x:Name="Numbers" Content="显示候选序号" Height="30"/>
               <Grid Height="46">
                 <TextBlock Text="字体字号" VerticalAlignment="Center"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

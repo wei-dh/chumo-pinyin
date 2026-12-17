@@ -105,6 +105,12 @@ internal sealed class Engine : IDisposable
         set { RimeSetOption(session, "chumo_prediction", value ? 1 : 0); }
     }
 
+    public bool CorrectionEnabled
+    {
+        get { return RimeGetOption(session, "chumo_correction") != 0; }
+        set { RimeSetOption(session, "chumo_correction", value ? 1 : 0); }
+    }
+
     public bool Handled { get; private set; }
     public string Preedit { get; private set; }
     public int Page { get; private set; }

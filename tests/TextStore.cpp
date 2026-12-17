@@ -155,6 +155,8 @@ int main(int argc, char **argv) {
     CHECK(type("NIHAO"));
     CHECK(store.text == L"ni'hao");
     CHECK(type(" ") && store.text == L"你好");
+    CHECK(type("\x22") && store.text == L"你好");
+    CHECK(type("\x21") && store.text == L"你好");
     CHECK(type("3") && store.text == L"你好世界");
     BOOL eat = TRUE;
     OK(keys->OnTestKeyDown(ctx, VK_RETURN, 0, &eat));
@@ -188,6 +190,10 @@ int main(int argc, char **argv) {
     CHECK(PeekMessageW(&click, nullptr, chumo::clickMessage, chumo::clickMessage, PM_REMOVE));
     DispatchMessageW(&click);
     CHECK(store.text == original + L"今天去图书馆");
+    CHECK(type("NIHAP ") && store.text == original + L"今天去图书馆你好");
+    CHECK(type("\x22") && type("1") && store.text == original + L"今天去图书馆你好请问");
+    CHECK(type("ZOHNGGUO ") && store.text == original + L"今天去图书馆你好请问中国");
+    keys->OnSetFocus(FALSE);
     CHECK(!PeekMessageW(&click, nullptr, chumo::clickMessage, chumo::clickMessage, PM_REMOVE));
     if (argc == 3 && !strcmp(argv[1], "upgrade")) {
         // Keep the same apartment, input processor, document and focus. Only

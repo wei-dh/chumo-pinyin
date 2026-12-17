@@ -2,7 +2,7 @@
 # 私人内容放到小狼毫用户目录下的 chumo_private.txt。
 ---
 name: chumo_pinyin
-version: "0.7.0"
+version: "0.8.0"
 sort: by_weight
 use_preset_vocabulary: true
 import_tables:
@@ -49,3 +49,573 @@ import_tables:
 明天见	ming tian jian	400
 周末愉快	zhou mo yu kuai	400
 一路顺风	yi lu shun feng	400
+
+# 日常交流、学习、工作及常用软件
+候选窗口	hou xuan chuang kou	500
+候选列表	hou xuan lie biao	500
+候选界面	hou xuan jie mian	500
+拼音纠错	pin yin jiu cuo	500
+智能纠错	zhi neng jiu cuo	500
+输入法设置	shu ru fa she zhi	500
+中文拼音	zhong wen pin yin	500
+全拼模式	quan pin mo shi	500
+候选词库	hou xuan ci ku	500
+下一词联想	xia yi ci lian xiang	500
+下一词	xia yi ci	350
+词语联想	ci yu lian xiang	500
+自动联想	zi dong lian xiang	500
+智能联想	zhi neng lian xiang	500
+联想词	lian xiang ci	350
+联想词库	lian xiang ci ku	500
+输入习惯	shu ru xi guan	500
+输入体验	shu ru ti yan	500
+中英切换	zhong ying qie huan	500
+中英文输入	zhong ying wen shu ru	500
+默认输入法	mo ren shu ru fa	500
+系统输入法	xi tong shu ru fa	500
+皮肤设置	pi fu she zhi	500
+中英文混输	zhong ying wen hun shu	500
+个人短语	ge ren duan yu	500
+一键切换	yi jian qie huan	500
+自定义短语	zi ding yi duan yu	500
+剪贴板历史	jian tie ban li shi	500
+剪贴板记录	jian tie ban ji lu	500
+剪贴板历史记录	jian tie ban li shi ji lu	500
+一键复制	yi jian fu zhi	500
+拆分粘贴	chai fen zhan tie	500
+文件后缀	wen jian hou zhui	500
+恢复默认设置	hui fu mo ren she zhi	500
+隐私设置	yin si she zhi	500
+账户设置	zhang hu she zhi	500
+深色模式	shen se mo shi	500
+浅色模式	qian se mo shi	500
+背景透明度	bei jing tou ming du	500
+滚动截图	gun dong jie tu	500
+键盘快捷键	jian pan kuai jie jian	500
+开启通知	kai qi tong zhi	500
+消息免打扰	xiao xi mian da rao	500
+个人热点	ge ren re dian	500
+账号登录	zhang hao deng lu	500
+密码管理器	mi ma guan li qi	500
+账号安全	zhang hao an quan	500
+同步数据	tong bu shu ju	500
+云端备份	yun duan bei fen	500
+原图发送	yuan tu fa song	500
+社交平台	she jiao ping tai	500
+短视频	duan shi pin	350
+语音通话	yu yin tong hua	500
+群公告	qun gong gao	350
+未读消息	wei du xiao xi	500
+消息记录	xiao xi ji lu	500
+置顶聊天	zhi ding liao tian	500
+在线翻译	zai xian fan yi	500
+字幕翻译	zi mu fan yi	500
+语音转文字	yu yin zhuai wen zi	500
+离线模式	li xian mo shi	500
+浏览记录	liu lan ji lu	500
+大模型	da mo xing	350
+多模态	duo mo tai	350
+多模态模型	duo mo tai mo xing	500
+视觉模型	shi jue mo xing	500
+推理模型	tui li mo xing	500
+模型训练	mo xing xun lian	500
+模型推理	mo xing tui li	500
+模型部署	mo xing bu shu	500
+提示工程	ti shi gong cheng	500
+智能助手	zhi neng zhu shou	500
+图像生成	tu xiang sheng cheng	500
+向量数据库	xiang liang shu ju ku	500
+知识图谱	zhi shi tu pu	500
+智能体	zhi neng ti	350
+训练数据	xun lian shu ju	500
+数据标注	shu ju biao zhu	500
+训练集	xun lian ji	350
+测试集	ce shi ji	350
+验证集	yan zheng ji	350
+注意力机制	zhu yi li ji zhi	500
+结果分析	jie guo fen xi	500
+参数调整	can shu tiao zheng	500
+依赖项	yi lai xiang	350
+后端接口	hou duan jie kou	500
+版本发布	ban ben fa bu	500
+问题反馈	wen ti fan kui	500
+详细步骤	xiang xi bu zhou	500
+项目文档	xiang mu wen dang	500
+项目地址	xiang mu di zhi	500
+服务器地址	fu wu qi di zhi	500
+本地部署	ben di bu shu	500
+本科毕业论文	ben ke bi ye lun wen	500
+毕业论文答辩	bi ye lun wen da bian	500
+毕业答辩	bi ye da bian	500
+开题答辩	kai ti da bian	500
+研究背景	yan jiu bei jing	500
+研究意义	yan jiu yi yi	500
+国内外研究现状	guo nei wai yan jiu xian zhuang	500
+研究目的	yan jiu mu di	500
+研究内容	yan jiu nei rong	500
+研究思路	yan jiu si lu	500
+实验室安全	shi yan shi an quan	500
+实验验证	shi yan yan zheng	500
+误差分析	wu cha fen xi	500
+可行性分析	ke xing xing fen xi	500
+预期成果	yu qi cheng guo	500
+相关工作	xiang guan gong zuo	500
+文献综述	wen xian zong shu	500
+英文文献	ying wen wen xian	500
+查重率	cha chong lv	350
+摘要和关键词	zhai yao he guan jian ci	500
+中期检查	zhong qi jian cha	500
+中期答辩	zhong qi da bian	500
+答辩老师	da bian lao shi	500
+答辩问题	da bian wen ti	500
+逐字稿	zhu zi gao	350
+汇报材料	hui bao cai liao	500
+汇报内容	hui bao nei rong	500
+课程作业	ke cheng zuo ye	500
+全国大学生	quan guo da xue sheng	500
+教务系统	jiao wu xi tong	500
+会议链接	hui yi lian jie	500
+会议邀请	hui yi yao qing	500
+会议安排	hui yi an pai	500
+会议时间	hui yi shi jian	500
+线上会议	xian shang hui yi	500
+线下会议	xian xia hui yi	500
+参会人员	can hui ren yuan	500
+需求文档	xu qiu wen dang	500
+需求变更	xu qiu bian geng	500
+尽快处理	jin kuai chu li	500
+及时反馈	ji shi fan kui	500
+进度安排	jin du an pai	500
+出差申请	chu chai shen qing	500
+请假申请	qing jia shen qing	500
+电子发票	dian zi fa piao	500
+简历模板	jian li mu ban	500
+应聘岗位	ying pin gang wei	500
+实习经历	shi xi jing li	500
+入职时间	ru zhi shi jian	500
+收货地址	shou huo di zhi	500
+快递单号	kuai di dan hao	500
+订单编号	ding dan bian hao	500
+订单详情	ding dan xiang qing	500
+退款申请	tui kuan shen qing	500
+你在吗	ni zai ma	350
+在忙吗	zai mang ma	350
+现在方便吗	xian zai fang bian ma	500
+什么时候有空	shen me shi hou you kong	500
+想吃什么	xiang chi shen me	500
+今天吃什么	jin tian chi shen me	500
+晚上吃什么	wan shang chi shen me	500
+中午吃什么	zhong wu chi shen me	500
+明天吃什么	ming tian chi shen me	500
+明天早上	ming tian zao shang	500
+今天中午	jin tian zhong wu	500
+周末快乐	zhou mo kuai le	500
+周一上午	zhou yi shang wu	500
+打扰一下	da rao yi xia	500
+帮我看一下	bang wo kan yi xia	500
+帮我改一下	bang wo gai yi xia	500
+帮我查一下	bang wo cha yi xia	500
+请问一下	qing wen yi xia	500
+我想问一下	wo xiang wen yi xia	500
+我马上到	wo ma shang dao	500
+我马上来	wo ma shang lai	500
+马上就到	ma shang jiu dao	500
+我在路上	wo zai lu shang	500
+我到家了	wo dao jia le	500
+到家了吗	dao jia le ma	500
+什么时候到	shen me shi hou dao	500
+我们一起去	wo men yi qi qu	500
+去哪里玩	qu na li wan	500
+待会见	dai hui jian	350
+一会儿见	yi hui er jian	500
+晚点见	wan dian jian	350
+你先忙	ni xian mang	350
+可以帮我	ke yi bang wo	500
+有什么问题	you shen me wen ti	500
+有没有时间	you mei you shi jian	500
+好的谢谢	hao de xie xie	500
+收到请回复	shou dao qing hui fu	500
+查收一下	cha shou yi xia	500
+请稍等一下	qing shao deng yi xia	500
+发一下	fa yi xia	350
+确认一下	que ren yi xia	500
+重新发一下	chong xin fa yi xia	500
+感谢支持	gan xie zhi chi	500
+感谢分享	gan xie fen xiang	500
+谢谢你的帮助	xie xie ni de bang zhu	500
+早点休息	zao dian xiu xi	500
+平安到家	ping an dao jia	500
+记得吃饭	ji de chi fan	500
+好好吃饭	hao hao chi fan	500
+中午好	zhong wu hao	350
+国庆快乐	guo qing kuai le	500
+考试顺利	kao shi shun li	500
+毕业快乐	bi ye kuai le	500
+晚安啦	wan an la	350
+高铁站	gao tie zhan	350
+高铁票	gao tie piao	350
+旅游攻略	lv you gong lve	500
+办理入住	ban li ru zhu	500
+办理登机	ban li deng ji	500
+航班信息	hang ban xin xi	500
+今天天气怎么样	jin tian tian qi zen me yang	500
+明天天气	ming tian tian qi	500
+天气不错	tian qi bu cuo	500
+记得带伞	ji de dai san	500
+奶茶店	nai cha dian	350
+外卖小哥	wai mai xiao ge	500
+冰美式	bing mei shi	350
+三分糖	san fen tang	350
+付款码	fu kuan ma	350
+收款码	shou kuan ma	350
+马上到	ma shang dao	350
+大语言	da yu yan	350
+初墨	chu mo	180
+我们明天	wo men ming tian	500
+你能不能	ni neng bu neng	500
+明天中午	ming tian zhong wu	500
+中午好呀	zhong wu hao ya	500
+这周	zhe zhou	180
+怎么才能	zen me cai neng	500
+地址是	di zhi shi	350
+等一下我	deng yi xia wo	500
+打开设置	da kai she zhi	500
+人工智能技术	ren gong zhi neng ji shu	500
+发文件	fa wen jian	350
+如果你	ru guo ni	350
+但是我	dan shi wo	350
+需要帮助吗	xu yao bang zhu ma	500
+很高兴认识您	hen gao xing ren shi nin	500
+过得怎么样	guo de zen me yang	500
+很高兴认识大家	hen gao xing ren shi da jia	500
+吃早饭了吗	chi zao fan le ma	500
+记得吃早餐	ji de chi zao can	500
+早点睡	zao dian shui	350
+没联系	mei lian xi	350
+你的帮助	ni de bang zhu	500
+你们的帮助	ni men de bang zhu	500
+提醒我	ti xing wo	350
+快去休息	kuai qu xiu xi	500
+久等了	jiu deng le	350
+我来处理	wo lai chu li	500
+马上处理	ma shang chu li	500
+你的想法	ni de xiang fa	500
+再说一遍	zai shuo yi bian	500
+处理一下	chu li yi xia	500
+修改一下	xiu gai yi xia	500
+翻译一下	fan yi yi xia	500
+点东西	dian dong xi	350
+你做的菜	ni zuo de cai	500
+地铁上	di tie shang	350
+有课吗	you ke ma	350
+还有时间吗	hai you shi jian ma	500
+晚点再说	wan dian zai shuo	500
+处理好了	chu li hao le	500
+哪里玩	na li wan	350
+报个平安	bao ge ping an	500
+给我发消息	gei wo fa xiao xi	500
+在忙什么	zai mang shen me	500
+怎么安排	zen me an pai	500
+要带伞	yao dai san	350
+准备一下	zhun bei yi xia	500
+分析一下	fen xi yi xia	500
+写一份	xie yi fen	350
+见面吗	jian mian ma	350
+哪里吃	na li chi	350
+模型应用	mo xing ying yong	500
+模型评测	mo xing ping ce	500
+模型技术	mo xing ji shu	500
+模型开发	mo xing kai fa	500
+吃了没	chi le mei	350
+在哪里吃	zai na li chi	500
+我都可以	wo dou ke yi	500
+我刚吃	wo gang chi	350
+一起吃吗	yi qi chi ma	500
+放前台	fang qian tai	350
+祝你好梦	zhu ni hao meng	500
+有点堵	you dian du	350
+到家说一声	dao jia shuo yi sheng	500
+随时联系	sui shi lian xi	500
+有空的时候	you kong de shi hou	500
+继续加油	ji xu jia you	500
+你可以的	ni ke yi de	500
+永远开心	yong yuan kai xin	500
+平安喜乐	ping an xi le	500
+下周见	xia zhou jian	350
+回头聊	hui tou liao	350
+我也想去	wo ye xiang qu	500
+开完会	kai wan hui	350
+准备了	zhun bei le	350
+你在干嘛	ni zai gan ma	500
+有办法吗	you ban fa ma	500
+马上就好	ma shang jiu hao	500
+并确认	bing que ren	350
+写完了吗	xie wan le ma	500
+出来了吗	chu lai le ma	500
+几号线	ji hao xian	350
+还有多久	hai you duo jiu	500
+我来接你	wo lai jie ni	500
+好点了吗	hao dian le ma	500
+早点回家	zao dian hui jia	500
+照顾自己	zhao gu zi ji	500
+可以说一下吗	ke yi shuo yi xia ma	500
+你的消息	ni de xiao xi	500
+我来确认	wo lai que ren	500
+我来安排	wo lai an pai	500
+到时候联系	dao shi hou lian xi	500
+照顾好自己	zhao gu hao zi ji	500
+继续保持	ji xu bao chi	500
+输入法词库	shu ru fa ci ku	500
+输入法切换	shu ru fa qie huan	500
+输入法更新	shu ru fa geng xin	500
+输入法快捷键	shu ru fa kuai jie jian	500
+输入法安装	shu ru fa an zhuang	500
+输入法版本	shu ru fa ban ben	500
+代码版本	dai ma ban ben	500
+代码提交	dai ma ti jiao	500
+代码修改	dai ma xiu gai	500
+代码运行	dai ma yun xing	500
+代码格式	dai ma ge shi	500
+电脑问题	dian nao wen ti	500
+系统运行	xi tong yun xing	500
+会议地点	hui yi di dian	500
+项目需求	xiang mu xu qiu	500
+学习经验	xue xi jing yan	500
+学习时间	xue xi shi jian	500
+考试地点	kao shi di dian	500
+考试安排	kao shi an pai	500
+论文修改	lun wen xiu gai	500
+论文提交	lun wen ti jiao	500
+论文选题	lun wen xuan ti	500
+人工智能模型	ren gong zhi neng mo xing	500
+人工智能应用	ren gong zhi neng ying yong	500
+人工智能领域	ren gong zhi neng ling yu	500
+人工智能研究	ren gong zhi neng yan jiu	500
+人工智能生成	ren gong zhi neng sheng cheng	500
+人工智能工具	ren gong zhi neng gong ju	500
+深度分析	shen du fen xi	500
+深度合作	shen du he zuo	500
+深度研究	shen du yan jiu	500
+深度体验	shen du ti yan	500
+手机版本	shou ji ban ben	500
+输入内容	shu ru nei rong	500
+输入方式	shu ru fang shi	500
+中文词库	zhong wen ci ku	500
+中文内容	zhong wen nei rong	500
+拼音方案	pin yin fang an	500
+拼音词库	pin yin ci ku	500
+版本记录	ban ben ji lu	500
+学校安排	xue xiao an pai	500
+学校通知	xue xiao tong zhi	500
+研究生学习	yan jiu sheng xue xi	500
+博士答辩	bo shi da bian	500
+硕士答辩	shuo shi da bian	500
+毕业论文选题	bi ye lun wen xuan ti	500
+毕业论文格式	bi ye lun wen ge shi	500
+毕业论文修改	bi ye lun wen xiu gai	500
+毕业论文提交	bi ye lun wen ti jiao	500
+毕业设计答辩	bi ye she ji da bian	500
+毕业设计指导	bi ye she ji zhi dao	500
+毕业设计方案	bi ye she ji fang an	500
+毕业设计进度	bi ye she ji jin du	500
+开题时间	kai ti shi jian	500
+开题报告修改	kai ti bao gao xiu gai	500
+开题报告模板	kai ti bao gao mu ban	500
+开题报告提交	kai ti bao gao ti jiao	500
+开题报告答辩	kai ti bao gao da bian	500
+开题报告格式	kai ti bao gao ge shi	500
+开题报告写作	kai ti bao gao xie zuo	500
+开题报告内容	kai ti bao gao nei rong	500
+开题答辩时间	kai ti da bian shi jian	500
+开题答辩汇报	kai ti da bian hui bao	500
+开题答辩问题	kai ti da bian wen ti	500
+开题答辩流程	kai ti da bian liu cheng	500
+答辩时间	da bian shi jian	500
+答辩汇报	da bian hui bao	500
+实验室设备	shi yan shi she bei	500
+实验室环境	shi yan shi huan jing	500
+实验室工作	shi yan shi gong zuo	500
+文献分析	wen xian fen xi	500
+文献研究	wen xian yan jiu	500
+参考方案	can kao fang an	500
+参考文献格式	can kao wen xian ge shi	500
+参考文献列表	can kao wen xian lie biao	500
+参考文献编号	can kao wen xian bian hao	500
+参考文献管理	can kao wen xian guan li	500
+课程学习	ke cheng xue xi	500
+课程资料	ke cheng zi liao	500
+复习进度	fu xi jin du	500
+专业背景	zhuan ye bei jing	500
+专业能力	zhuan ye neng li	500
+面试时间	mian shi shi jian	500
+面试结果	mian shi jie guo	500
+面试问题	mian shi wen ti	500
+面试经验	mian shi jing yan	500
+简历修改	jian li xiu gai	500
+简历优化	jian li you hua	500
+简历内容	jian li nei rong	500
+实习工作	shi xi gong zuo	500
+公司安排	gong si an pai	500
+部门负责人	bu men fu ze ren	500
+部门会议	bu men hui yi	500
+部门安排	bu men an pai	500
+客户反馈	ke hu fan kui	500
+团队工作	tuan dui gong zuo	500
+团队负责人	tuan dui fu ze ren	500
+团队会议	tuan dui hui yi	500
+业务数据	ye wu shu ju	500
+产品体验	chan pin ti yan	500
+产品需求	chan pin xu qiu	500
+需求确认	xu qiu que ren	500
+需求评审	xu qiu ping shen	500
+设计文档	she ji wen dang	500
+方案确认	fang an que ren	500
+方案修改	fang an xiu gai	500
+进度汇报	jin du hui bao	500
+进度更新	jin du geng xin	500
+进度计划	jin du ji hua	500
+报告提交	bao gao ti jiao	500
+报告修改	bao gao xiu gai	500
+报告模板	bao gao mu ban	500
+总结内容	zong jie nei rong	500
+总结工作	zong jie gong zuo	500
+总结分析	zong jie fen xi	500
+汇报进度	hui bao jin du	500
+汇报时间	hui bao shi jian	500
+周报模板	zhou bao mu ban	500
+周报内容	zhou bao nei rong	500
+周报总结	zhou bao zong jie	500
+周报提交	zhou bao ti jiao	500
+任务进度	ren wu jin du	500
+讨论结果	tao lun jie guo	500
+讨论方案	tao lun fang an	500
+讨论时间	tao lun shi jian	500
+沟通方式	gou tong fang shi	500
+沟通结果	gou tong jie guo	500
+沟通时间	gou tong shi jian	500
+沟通问题	gou tong wen ti	500
+合同确认	he tong que ren	500
+合同模板	he tong mu ban	500
+合同编号	he tong bian hao	500
+发票信息	fa piao xin xi	500
+表格数据	biao ge shu ju	500
+表格内容	biao ge nei rong	500
+表格文件	biao ge wen jian	500
+文档文件	wen dang wen jian	500
+信息确认	xin xi que ren	500
+信息更新	xin xi geng xin	500
+数据分析报告	shu ju fen xi bao gao	500
+数据分析结果	shu ju fen xi jie guo	500
+数据分析方法	shu ju fen xi fang fa	500
+数据分析工具	shu ju fen xi gong ju	500
+数据分析过程	shu ju fen xi guo cheng	500
+数据分析代码	shu ju fen xi dai ma	500
+数据分析模型	shu ju fen xi mo xing	500
+模型输入	mo xing shu ru	500
+模型效果	mo xing xiao guo	500
+模型结构	mo xing jie gou	500
+大模型训练	da mo xing xun lian	500
+大模型推理	da mo xing tui li	500
+大模型应用	da mo xing ying yong	500
+大模型参数	da mo xing can shu	500
+大模型部署	da mo xing bu shu	500
+大模型能力	da mo xing neng li	500
+大模型生成	da mo xing sheng cheng	500
+机器学习模型	ji qi xue xi mo xing	500
+机器学习方法	ji qi xue xi fang fa	500
+机器学习任务	ji qi xue xi ren wu	500
+机器学习应用	ji qi xue xi ying yong	500
+深度学习模型	shen du xue xi mo xing	500
+深度学习方法	shen du xue xi fang fa	500
+深度学习训练	shen du xue xi xun lian	500
+算法模型	suan fa mo xing	500
+分析数据	fen xi shu ju	500
+优化方案	you hua fang an	500
+优化代码	you hua dai ma	500
+优化效果	you hua xiao guo	500
+程序安装	cheng xu an zhuang	500
+编程学习	bian cheng xue xi	500
+开发版本	kai fa ban ben	500
+功能更新	gong neng geng xin	500
+功能设置	gong neng she zhi	500
+功能使用	gong neng shi yong	500
+界面设置	jie mian she zhi	500
+界面预览	jie mian yu lan	500
+页面内容	ye mian nei rong	500
+页面链接	ye mian lian jie	500
+窗口位置	chuang kou wei zhi	500
+窗口切换	chuang kou qie huan	500
+浏览器设置	liu lan qi she zhi	500
+网站链接	wang zhan lian jie	500
+服务器连接	fu wu qi lian jie	500
+服务器运行	fu wu qi yun xing	500
+服务器状态	fu wu qi zhuang tai	500
+接口地址	jie kou di zhi	500
+接口参数	jie kou can shu	500
+接口数据	jie kou shu ju	500
+运行结果	yun xing jie guo	500
+运行代码	yun xing dai ma	500
+报错提示	bao cuo ti shi	500
+报错内容	bao cuo nei rong	500
+上传资料	shang chuan zi liao	500
+保存设置	bao cun she zhi	500
+保存位置	bao cun wei zhi	500
+默认选项	mo ren xuan xiang	500
+默认位置	mo ren wei zhi	500
+默认字体	mo ren zi ti	500
+快捷设置	kuai jie she zhi	500
+键盘设置	jian pan she zhi	500
+候选词位置	hou xuan ci wei zhi	500
+候选词显示	hou xuan ci xian shi	500
+候选词字体	hou xuan ci zi ti	500
+候选词选择	hou xuan ci xuan ze	500
+候选词列表	hou xuan ci lie biao	500
+联想词列表	lian xiang ci lie biao	500
+联想词显示	lian xiang ci xian shi	500
+联想词设置	lian xiang ci she zhi	500
+剪贴板内容	jian tie ban nei rong	500
+剪贴板设置	jian tie ban she zhi	500
+图片内容	tu pian nei rong	500
+文字输入	wen zi shu ru	500
+文字格式	wen zi ge shi	500
+账号信息	zhang hao xin xi	500
+账号设置	zhang hao she zhi	500
+账号名称	zhang hao ming cheng	500
+订单信息	ding dan xin xi	500
+订单状态	ding dan zhuang tai	500
+订单确认	ding dan que ren	500
+支付时间	zhi fu shi jian	500
+快递地址	kuai di di zhi	500
+快递信息	kuai di xin xi	500
+高铁时间	gao tie shi jian	500
+行程计划	xing cheng ji hua	500
+行程确认	xing cheng que ren	500
+行程时间	xing cheng shi jian	500
+行程变更	xing cheng bian geng	500
+旅游计划	lv you ji hua	500
+酒店地址	jiu dian di zhi	500
+健身计划	jian shen ji hua	500
+健身训练	jian shen xun lian	500
+游戏体验	you xi ti yan	500
+活动安排	huo dong an pai	500
+翻页快捷键	fan ye kuai jie jian	500
+翻页方式	fan ye fang shi	500
+纠错设置	jiu cuo she zhi	500
+纠错模式	jiu cuo mo shi	500
+纠错结果	jiu cuo jie guo	500
+纠错效果	jiu cuo xiao guo	500
+大语言模型训练	da yu yan mo xing xun lian	500
+大语言模型推理	da yu yan mo xing tui li	500
+大语言模型应用	da yu yan mo xing ying yong	500
+大语言模型评测	da yu yan mo xing ping ce	500
+大语言模型部署	da yu yan mo xing bu shu	500
+大语言模型技术	da yu yan mo xing ji shu	500
+项目管理系统	xiang mu guan li xi tong	500
+项目管理经验	xiang mu guan li jing yan	500
+项目管理方法	xiang mu guan li fang fa	500
+项目管理流程	xiang mu guan li liu cheng	500
+项目管理方案	xiang mu guan li fang an	500
+项目进度计划	xiang mu jin du ji hua	500
+项目进度汇报	xiang mu jin du hui bao	500
+项目进度安排	xiang mu jin du an pai	500
+项目进度更新	xiang mu jin du geng xin	500

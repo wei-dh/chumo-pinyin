@@ -169,7 +169,7 @@ if ($PrepareService) {
                 if (!$hostApp.WaitForExit(10000) -or $hostApp.ExitCode) {
                     throw "测试服务未正常退出 $($hostApp.ExitCode) $([IO.File]::ReadAllText($log))"
                 }
-                foreach ($view in 'spelling', 'preview', 'panel', 'long', 'sentence', 'clipboard', 'split') {
+                foreach ($view in 'spelling', 'preview', 'next', 'panel', 'long', 'sentence', 'clipboard', 'split') {
                     $actual = Join-Path $runDir "tsf-$view.png"
                     $expected = Join-Path $runDir "$view.png"
                     if ((Get-ChumoHash $actual) -ne (Get-ChumoHash $expected)) {
@@ -177,7 +177,7 @@ if ($PrepareService) {
                     }
                     [IO.File]::Move($actual, (Join-Path $runDir "tsf$bits-$view.png"))
                 }
-                Write-Host "TSF $bits 位七种画面与试打一致。拆词粘贴、跨版本全拼与联想通过。"
+                Write-Host "TSF $bits 位八种画面与试打一致。拆词粘贴、跨版本全拼、纠错与联想翻页通过。"
             } finally {
                 if (!$hostApp.HasExited) {
                     $close = Join-Path (Split-Path -Parent $hostApp.Path) 'Test32.exe'

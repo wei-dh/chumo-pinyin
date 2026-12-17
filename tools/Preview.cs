@@ -20,10 +20,10 @@ internal sealed partial class Preview
     readonly Border glass, panel;
     readonly Grid words;
     readonly TextBlock idle;
-    readonly FrameworkElement nextMark, paging;
+    readonly FrameworkElement nextMark;
     readonly Button prev, next;
     readonly Popup floating;
-    readonly CheckBox prediction, numbers;
+    readonly CheckBox prediction, correction, numbers;
     readonly ComboBox theme, frost, typeface, fontPx;
     readonly Slider trans;
     readonly Button gear;
@@ -60,13 +60,13 @@ internal sealed partial class Preview
         words = Get<Grid>("Words");
         idle = Get<TextBlock>("Idle");
         nextMark = Get<FrameworkElement>("NextMark");
-        paging = Get<FrameworkElement>("Paging");
         prev = Get<Button>("Prev");
         next = Get<Button>("Next");
         floating = Get<Popup>("Floating");
         prev.Click += delegate { SendKey('-'); };
         next.Click += delegate { SendKey('='); };
         prediction = Get<CheckBox>("Prediction");
+        correction = Get<CheckBox>("Correction");
         numbers = Get<CheckBox>("Numbers");
         gear = Get<Button>("Gear");
         trans = Get<Slider>("Trans");
@@ -82,6 +82,11 @@ internal sealed partial class Preview
         prediction.Click += delegate {
             ime.PredictionEnabled = prediction.IsChecked == true;
             ShowWords();
+        };
+        correction.Click += delegate {
+            ime.CorrectionEnabled = correction.IsChecked == true;
+            if (code.Length > 0) SetCode(code);
+            else ShowWords();
         };
         numbers.Click += delegate { ShowWords(); };
         trans.ValueChanged += delegate { Look(); };
@@ -104,15 +109,15 @@ internal sealed partial class Preview
     void ReadSettings()
     {
         // Match the approved dark preview for new users. Saved choices still win.
-        int[] values = { 48, 1, 2, 0, 5, 1, 1 };
-        int[] max = { 68, 2, 2, 3, 12, 1, 1 };
+        int[] values = { 48, 1, 2, 0, 5, 1, 1, 1 };
+        int[] max = { 68, 2, 2, 3, 12, 1, 1, 1 };
         try
         {
             if (File.Exists(settingsFile))
             {
                 string[] parts = File.ReadAllText(settingsFile).Trim().Split(',');
-                if (parts.Length == values.Length)
-                    for (int i = 0; i < values.Length; ++i)
+                if (parts.Length == 7 || parts.Length == values.Length)
+                    for (int i = 0; i < parts.Length; ++i)
                     {
                         int n;
                         if (Int32.TryParse(parts[i], out n) && n >= 0 && n <= max[i]) values[i] = n;
@@ -129,13 +134,15 @@ internal sealed partial class Preview
         numbers.IsChecked = values[5] == 1;
         prediction.IsChecked = values[6] == 1;
         if (ime.PredictionEnabled != (values[6] == 1)) ime.PredictionEnabled = values[6] == 1;
+        correction.IsChecked = values[7] == 1;
+        if (ime.CorrectionEnabled != (values[7] == 1)) ime.CorrectionEnabled = values[7] == 1;
     }
 
     string Settings()
     {
         return String.Join(",", new int[] { (int)trans.Value, frost.SelectedIndex, theme.SelectedIndex,
             typeface.SelectedIndex, fontPx.SelectedIndex, numbers.IsChecked == true ? 1 : 0,
-            ime.PredictionEnabled ? 1 : 0 });
+            ime.PredictionEnabled ? 1 : 0, ime.CorrectionEnabled ? 1 : 0 });
     }
 
     void WriteSettings()
@@ -203,7 +210,7 @@ internal sealed partial class Preview
         preedit = code.Length == 0 ? "" : String.IsNullOrEmpty(ime.Preedit) ? code : ime.Preedit;
         showingNext = code.Length == 0 && list.Length != 0;
         nextMark.Visibility = showingNext ? Visibility.Visible : Visibility.Collapsed;
-        paging.Visibility = Visibility.Collapsed;
+        prev.IsEnabled = next.IsEnabled = false;
         idle.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         idle.Text = code.Length > 0 ? "没有候选" : "";
         words.Children.Clear();
@@ -215,7 +222,7 @@ internal sealed partial class Preview
         var face = new FontFamily(faces[typeface.SelectedIndex]);
         bool numbered = numbers.IsChecked == true;
         double size = fontPx.SelectedIndex + 16;
-        double fixedWidth = gear.Width + words.Margin.Left + words.Margin.Right;
+        double fixedWidth = gear.Width + prev.Width + next.Width + words.Margin.Left + words.Margin.Right;
         if (showingNext) fixedWidth += nextMark.Width + nextMark.Margin.Left + nextMark.Margin.Right;
         var widths = new double[list.Length];
         var measure = new TextBlock { FontFamily = face, FontSize = size, FontWeight = FontWeights.Bold };
@@ -226,11 +233,6 @@ internal sealed partial class Preview
             measure.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
             widths[i] = Math.Ceiling(measure.DesiredSize.Width) + (numbered ? 36 : 20);
             total += widths[i];
-        }
-        if ((total + fixedWidth > widthLimit && (list.Length > 1 || ime.MorePages)) || ime.Page > 0)
-        {
-            paging.Visibility = Visibility.Visible;
-            fixedWidth += prev.Width + next.Width;
         }
         double limit = widthLimit - fixedWidth;
         double used = 0;
@@ -248,8 +250,6 @@ internal sealed partial class Preview
         }
         prev.IsEnabled = pageStart > 0 || ime.Page > 0;
         next.IsEnabled = pageEnd < pageCount || ime.MorePages;
-        prev.Opacity = prev.IsEnabled ? 1 : .32;
-        next.Opacity = next.IsEnabled ? 1 : .32;
         glass.Width = Math.Min(widthLimit, Math.Max(glass.Width, total + fixedWidth));
         double available = glass.Width - fixedWidth;
         // Share spare room equally, but leave longer words their natural width.
@@ -350,7 +350,7 @@ internal sealed partial class Preview
             handled = ime.Handled;
         }
         else if (code.Length > 0 && key >= '1' && key <= '5') return true;
-        else if ((key == '=' || key == '-') && (code.Length > 0 || paging.Visibility == Visibility.Visible))
+        else if ((key == '=' || key == '-') && (code.Length > 0 || showingNext))
         {
             if (key == '=' && pageEnd < pageCount) start = pageEnd;
             else if (key == '-' && pageStart > 0) start = previousStart;
@@ -418,8 +418,8 @@ internal sealed partial class Preview
                     var bar = new Preview(engine, Path.Combine(profile, "appearance.txt"));
                     string actual = "";
                     bar.insert = s => actual += s;
-                    foreach (char c in "nihao 3") bar.Feed(c);
-                    return actual == "你好世界" ? 0 : 1;
+                    foreach (char c in "nihao 3nihap =1") bar.Feed(c);
+                    return actual == "你好世界你好请问" ? 0 : 1;
                 }
             }
             if (args.Length < 2) return 1;

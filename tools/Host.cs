@@ -199,7 +199,8 @@ internal sealed partial class Preview
         Directory.CreateDirectory(profile);
         Directory.CreateDirectory(Path.Combine(profile, "lua"));
         foreach (string file in new[] { "chumo_pinyin.schema.yaml", "chumo_pinyin.dict.yaml",
-            "lua/chumo_model.lua", "lua/chumo_phrases.lua", "lua/chumo_predict.lua", "lua/chumo_quick.lua" })
+            "lua/chumo_model.lua", "lua/chumo_phrases.lua", "lua/chumo_predict.lua", "lua/chumo_quick.lua",
+            "lua/chumo_correct.lua", "lua/chumo_common.lua" })
             File.Copy(Path.Combine(home, "src", file), Path.Combine(profile, file), true);
         File.WriteAllText(Path.Combine(profile, "default.custom.yaml"), "patch:\n  schema_list:\n    - schema: chumo_pinyin\n");
         string custom = Path.Combine(profile, "chumo_pinyin.custom.yaml");

@@ -20,7 +20,7 @@ $files = @(
     'tools\Files.ps1', 'tools\Install.ps1', 'tools\Run.ps1', 'tools\Preview.cs', 'tools\Engine.cs',
     'tools\Bar.xaml', 'tools\DesktopGlass.cs', 'tools\Editor.cs', 'tools\Editor.xaml', 'tools\Host.cs',
     'tools\Clips.cs', 'tools\ClipboardPanel.cs',
-    'docs\clipboard.png', 'docs\split.png',
+    'docs\clipboard.png', 'docs\split.png', 'docs\next.png',
     'tools\Windows.ps1', 'tools\Service.ps1', 'install-weasel.cmd', 'uninstall.cmd', 'docs\spelling.png', 'docs\sentence.png',
     'build\Chumo32.dll', 'build\Chumo64.dll'
 )

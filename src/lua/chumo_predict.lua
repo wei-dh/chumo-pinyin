@@ -152,9 +152,14 @@ function processor.func(key, env)
     end
     if not marked(ctx, tag) then return 2 end
     -- 只把有效的选词键交给原生选择器。其他按键先收起菜单，再正常处理。
-    if k == "space" then return 2 end
-    if k:match("^[1-5]$") and ctx.composition:back():get_candidate_at(tonumber(k) - 1) then
-        return 2
+    -- Rime 会把 - / = 再派发为翻页键，Page_Down 也可能名为 Next。
+    if k == "space" or k == "minus" or k == "equal"
+        or key.keycode == 0xff55 or key.keycode == 0xff56 then return 2 end
+    if k:match("^[1-5]$") then
+        local seg = ctx.composition:back()
+        local size = env.engine.schema.config:get_int("menu/page_size")
+        local start = seg.selected_index // size * size
+        if seg:get_candidate_at(start + tonumber(k) - 1) then return 2 end
     end
     ctx:clear()
     if k == "Escape" or k == "BackSpace" then return 1 end

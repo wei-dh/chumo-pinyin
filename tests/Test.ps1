@@ -19,18 +19,31 @@ for ($i = $start + 1; $i -lt $dict.Length; $i++) {
 if (!$entries.Count) { throw '扩展词表为空。' }
 Write-Host "词表检查通过，共 $($entries.Count) 条公开词条。"
 
+$common = [IO.File]::ReadAllText((Join-Path $ProjectRoot 'src\lua\chumo_common.lua'))
+if ($common -notmatch '(?s)return \[\[(.*?)\]\]') { throw '缺少纠错基础词。' }
+$spellings = @{}
+foreach ($item in ($Matches[1].Trim() -split '\s+')) {
+    if ($item -cnotmatch '^([a-z]{4,33})=[\u3400-\u9fff]+$' -or $spellings.ContainsKey($Matches[1])) {
+        throw "纠错表含无效或重复全拼 $item"
+    }
+    $spellings[$Matches[1]] = $true
+}
+Write-Host "纠错基础词检查通过，共 $($spellings.Count) 条。"
+
 $pairs = [IO.File]::ReadAllText((Join-Path $ProjectRoot 'src\lua\chumo_phrases.lua'))
 if ($pairs -notmatch '(?s)local data = \[\[(.*?)\]\]') { throw '缺少常用联想表。' }
 $contexts = @{}
+$total = 0
 foreach ($line in ($Matches[1].Trim() -split '\r?\n')) {
     $terms = $line.Trim() -split '\s+'
-    if ($terms.Count -lt 2 -or $terms.Count -gt 6 -or $terms[0].Length -gt 6 -or
+    if ($terms.Count -lt 2 -or $terms.Count -gt 16 -or $terms[0].Length -gt 6 -or
         $contexts.ContainsKey($terms[0]) -or ($terms | Sort-Object -Unique).Count -ne $terms.Count) {
         throw "联想表含重复、超长或无效条目 $line"
     }
     $contexts[$terms[0]] = $true
+    $total += $terms.Count - 1
 }
-Write-Host "联想检查通过，共 $($contexts.Count) 组常用搭配。"
+Write-Host "联想检查通过，共 $($contexts.Count) 组，$total 条常用搭配。"
 
 $profilePath = Join-Path $ProjectRoot ('.local\install-' + [guid]::NewGuid().ToString('N') + '\含 空格')
 $install = Join-Path $ProjectRoot 'tools\Install.ps1'

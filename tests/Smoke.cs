@@ -18,6 +18,26 @@ internal static class Smoke
         if (!passed) throw new Exception("Failed: " + item);
     }
 
+    static void Corrections(Engine ime)
+    {
+        Check(ime.CorrectionEnabled, "correction default");
+        Check(Type(ime, "jiantiebanlishi").First() == "剪贴板历史", "clipboard vocabulary");
+        Check(Type(ime, "kaitibaogao").First() == "开题报告", "research vocabulary");
+        Check(Type(ime, "nihap").First() == "你好", "neighboring key");
+        Check(ime.Key(' ') == "你好" && ime.Candidates().First() == "呀", "predict after correction");
+        Check(Type(ime, "niihao").First() == "你好", "repeated key");
+        Check(Type(ime, "niho").Contains("你好") && ime.Candidates().First() == "霓虹",
+            "preserve first choice for short ambiguous input");
+        Check(Type(ime, "zohngguo").First() == "中国", "transposition");
+        Check(Type(ime, "pinynjiucuo").First() == "拼音纠错", "omission");
+        Check(Type(ime, "jiantieabnlishi").First() == "剪贴板历史", "extended vocabulary correction");
+        Check(Type(ime, "wohao").First() == "我好", "exact phrase stays first");
+        Check(Type(ime, "ni'hao").First() == "你好", "explicit segmentation");
+        ime.CorrectionEnabled = false;
+        Check(!Type(ime, "zohngguo").Contains("中国"), "correction disabled");
+        ime.CorrectionEnabled = true;
+    }
+
     static void Predictions(Engine ime)
     {
         Check(ime.PredictionEnabled, "prediction default");
@@ -26,7 +46,25 @@ internal static class Smoke
         var menu = ime.Candidates();
         Console.WriteLine("你好 → " + string.Join(" | ", menu));
         Check(menu.SequenceEqual(new[] { "呀", "吗", "世界", "啊", "朋友" }), "next word menu");
+        Check(ime.MorePages && ime.Key('=') == "", "prediction page down");
+        var second = ime.Candidates();
+        Check(ime.Page == 1 && second.First() == "请问" && ime.MorePages, "second prediction page");
+        Check(ime.Key(0xff56) == "", "prediction Next key");
+        var last = ime.Candidates();
+        Check(ime.Page == 2 && !ime.MorePages && menu.Concat(second).Concat(last).Distinct().Count() == 15,
+            "prediction end / duplicates");
+        Check(ime.Key(0xff55) == "" && ime.Candidates().SequenceEqual(second), "prediction page up");
+        Check(ime.Key('-') == "" && ime.Candidates().SequenceEqual(menu), "prediction first again");
         Check(ime.Key('3') == "世界", "append suggestion only");
+        Type(ime, "nihao");
+        Check(ime.Key(' ') == "你好" && ime.Key('=') == "" && ime.Key('1') == "请问",
+            "second page selection");
+        Check(ime.Candidates().First() == "一下", "continue after paging");
+        Type(ime, "jiantieban");
+        Check(ime.Key(' ') == "剪贴板" && ime.Key('=') == "" &&
+            ime.Candidates().SequenceEqual(new[] { "里", "粘贴" }) && !ime.MorePages, "short final page");
+        Check(ime.Key('5') == "" && !ime.Handled && !ime.Candidates().Any(),
+            "empty slot must not select a word from another page");
 
         Type(ime, "wo");
         Check(ime.Key('1') == "我" && ime.Key(' ') == "想", "select by space");
@@ -40,6 +78,7 @@ internal static class Smoke
 
         Type(ime, "nihao");
         ime.Key(' ');
+        ime.Key('=');
         foreach (char c in "shurufa") Check(ime.Key(c) == "", "no accidental commit");
         Check(ime.Key(' ') == "输入法", "continue typing without losing first key");
         Check(ime.Key(',') == "，" && !ime.Candidates().Any(), "punctuation replaces suggestions");
@@ -126,6 +165,7 @@ internal static class Smoke
                 Check(ime.Candidates().SequenceEqual(first), "previous page");
                 ime.Key(0xff1b);
                 Check(ime.Candidates().Length == 0, "escape");
+                Corrections(ime);
                 Predictions(ime);
                 Gear(ime);
             }

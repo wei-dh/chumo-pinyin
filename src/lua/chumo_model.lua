@@ -4,7 +4,7 @@ local phrases = require("chumo_phrases")
 local traditional = Opencc("s2t.json")
 local simplified = Opencc("t2s.json")
 local essay
-local limit = 5
+local limit = 15
 
 local function han(text)
     if text == "" then return false end
@@ -71,9 +71,11 @@ local function predict(text, previous, config, use_simplified)
     context = context:sub(utf8.offset(context, -6) or 1)
     local words, used = {}, {}
     local function offer(continuation)
-        if #words < limit and not used[continuation] and continuation ~= word then
-            used[continuation] = true
-            words[#words + 1] = use_simplified and continuation or traditional:convert(continuation)
+        if #words >= limit or continuation == word then return end
+        local rendered = use_simplified and continuation or traditional:convert(continuation)
+        if not used[rendered] then
+            used[rendered] = true
+            words[#words + 1] = rendered
         end
     end
 
@@ -82,10 +84,9 @@ local function predict(text, previous, config, use_simplified)
     local shortest = utf8.len(word) == 1 and 1 or 2
     for length = utf8.len(context), shortest, -1 do
         local stem = context:sub(utf8.offset(context, -length))
-        local preferred = config:get_string("chumo_next/" .. stem) or phrases[stem]
-        if preferred then
-            for item in preferred:gmatch("%S+") do offer(item) end
-        end
+        local preferred = config:get_string("chumo_next/" .. stem)
+        for item in (preferred or ""):gmatch("%S+") do offer(item) end
+        for item in (phrases[stem] or ""):gmatch("%S+") do offer(item) end
         if #words < limit and not particles[stem] then by_frequency(stem, offer) end
         if #words >= limit then break end
     end

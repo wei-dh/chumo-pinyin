@@ -4,6 +4,8 @@ $Payload = @(
     'chumo_pinyin.schema.yaml'
     'chumo_pinyin.dict.yaml'
     'lua\chumo_quick.lua'
+    'lua\chumo_correct.lua'
+    'lua\chumo_common.lua'
     'lua\chumo_predict.lua'
     'lua\chumo_model.lua'
     'lua\chumo_phrases.lua'
@@ -21,8 +23,8 @@ function Get-ChumoHash([string]$Path) {
 function Install-ChumoAppearance([string]$Destination, [string]$Preferences) {
     if (!(Test-Path -LiteralPath $Preferences -PathType Leaf)) { return }
     $values = [IO.File]::ReadAllText($Preferences).Trim().Split(',')
-    $limits = @(68, 2, 2, 3, 12, 1, 1)
-    if ($values.Count -ne $limits.Count) { return }
+    $limits = @(68, 2, 2, 3, 12, 1, 1, 1)
+    if ($values.Count -notin 7, 8) { return }
     for ($i = 0; $i -lt $values.Count; $i++) {
         if ($values[$i] -notmatch '^[0-9]{1,2}$' -or [int]$values[$i] -gt $limits[$i]) { return }
     }
