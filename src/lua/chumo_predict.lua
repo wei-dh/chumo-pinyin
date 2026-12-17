@@ -40,12 +40,18 @@ local function toolbar(input, env)
     local length = #ctx.input
     local active = env.engine.schema.config:get_int("menu/page_size") == 6
         and seg and seg.start == 0 and seg._end == length and ctx.caret_pos == length
-    local n = 0
+    -- 简繁转换后，基础词和扩展词可能相同。跨页去重后再计数，
+    -- 保留文字相同但消耗拼音长度不同的分段选择。
+    local n, seen = 0, {}
     for cand in input:iter() do
-        yield(cand)
-        n = n + 1
-        if active and n % 5 == 0 then
-            yield(Candidate(gear, 0, length, "", "⚙"))
+        local id = cand.text .. ":" .. cand._end
+        if not seen[id] then
+            seen[id] = true
+            yield(cand)
+            n = n + 1
+            if active and n % 5 == 0 then
+                yield(Candidate(gear, 0, length, "", "⚙"))
+            end
         end
     end
 end

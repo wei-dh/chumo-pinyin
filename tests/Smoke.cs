@@ -38,6 +38,19 @@ internal static class Smoke
         ime.CorrectionEnabled = true;
     }
 
+    static void UniqueWords(Engine ime)
+    {
+        foreach (var code in new[] { "houxuanci", "kaifahuanjing", "jiqixuexi", "shenduxueximoxing" })
+        {
+            var first = Type(ime, code);
+            Check(first.Distinct().Count() == first.Length && first.Length == 5, "deduplicate after conversion");
+            Check(ime.Candidates(true, true).Last() == "⚙", "count only distinct candidates before gear");
+            Check(ime.MorePages && ime.Key('=') == "", "page after deduplication");
+            Check(!ime.Candidates().Intersect(first).Any(), "duplicate across pages");
+            Check(ime.Key('-') == "" && ime.Candidates().SequenceEqual(first), "restore distinct first page");
+        }
+    }
+
     static void Predictions(Engine ime)
     {
         Check(ime.PredictionEnabled, "prediction default");
@@ -166,6 +179,7 @@ internal static class Smoke
                 ime.Key(0xff1b);
                 Check(ime.Candidates().Length == 0, "escape");
                 Corrections(ime);
+                UniqueWords(ime);
                 Predictions(ime);
                 Gear(ime);
             }
