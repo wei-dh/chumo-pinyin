@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -367,8 +368,33 @@ internal sealed partial class Preview
         Console.WriteLine("Personal dictionary, word pairs, compounds, persistence, pause and reset passed.");
     }
 
+    static void CheckEarlyDisconnect()
+    {
+        string name = "ChumoPinyin.Probe." + Guid.NewGuid().ToString("N");
+        // Reproduce the installer finding the host PID and immediately closing
+        // its handle before the service thread has started waiting.
+        for (int i = 0; i < 3; ++i)
+        using (var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 256, 16384))
+        {
+            using (var client = new NamedPipeClientStream(".", name, PipeDirection.InOut))
+            {
+                client.Connect(1000);
+                if (i == 2)
+                {
+                    client.WriteByte(42);
+                    Require(AcceptClient(server) && server.ReadByte() == 42, "探测断开后无法收取正常请求");
+                    break;
+                }
+            }
+            Require(!AcceptClient(server), "提前关闭的探测连接应被丢弃");
+        }
+        Console.WriteLine("Early disconnect and subsequent pipe request passed.");
+    }
+
     void Check(string path)
     {
+        CheckEarlyDisconnect();
         CreateEditor();
         // Create real presentation sources, away from the user's work. Exercise
         // WPF key routing, placement and Show/Hide, including the first keystroke.

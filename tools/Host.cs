@@ -112,6 +112,15 @@ internal sealed partial class Preview
         return true;
     }
 
+    static bool AcceptClient(NamedPipeServerStream server)
+    {
+        // A startup probe can connect and close before WaitForConnection.
+        // In that case .NET Framework throws before the stream is connected,
+        // so we must dispose it and create a fresh instance, not Disconnect it.
+        try { server.WaitForConnection(); return true; }
+        catch (IOException) { return false; }
+    }
+
     void Listen()
     {
         var acl = new PipeSecurity();
@@ -120,12 +129,12 @@ internal sealed partial class Preview
             PipeAccessRights.FullControl, AccessControlType.Deny));
         acl.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,
             PipeAccessRights.FullControl, AccessControlType.Allow));
+        for (;;)
         using (var server = new NamedPipeServerStream(testHost ? Pipe + ".test" : Pipe, PipeDirection.InOut,
             1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 256, 16384, acl))
         {
-            for (;;)
+            while (AcceptClient(server))
             {
-                server.WaitForConnection();
                 try
                 {
                     uint pid;
