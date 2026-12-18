@@ -2,8 +2,8 @@ name: Windows
 
 on:
   push:
-    branches: ['**']
-    tags: ['v*']
+    # Push main and its release tag atomically. Only main starts a run.
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -12,13 +12,32 @@ permissions:
 
 jobs:
   check:
-    name: Test Rime, editor and Windows TSF
+    name: 词库、试打和 Windows 输入测试
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: 校验更新记录并识别本次发布
+        id: plan
+        shell: pwsh
+        run: |
+          .\tests\ReleaseNotes.ps1
+          $tag = 'v' + (Get-Content VERSION -Raw).Trim()
+          $notes = .\tools\ReleaseNotes.ps1 -Tag $tag -Repository $env:GITHUB_REPOSITORY
+          $tags = @(git tag --points-at HEAD)
+          if ($LASTEXITCODE) { throw '无法核对当前提交的标签' }
+          if ($env:GITHUB_REF -eq 'refs/heads/main' -and $tags -ccontains $tag) {
+            "tag=$tag" >> $env:GITHUB_OUTPUT
+            "## $($notes.Title)" >> $env:GITHUB_STEP_SUMMARY
+            $notes.Body >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            '本次仅检查代码，不发布安装包。' >> $env:GITHUB_STEP_SUMMARY
+          }
       - name: Extract verified Weasel files without installing
         shell: pwsh
         run: |
@@ -36,7 +55,7 @@ jobs:
         shell: powershell
         run: .\tests\Test.ps1
       - name: Verify registration on the disposable Windows runner
-        if: github.event_name == 'push'
+        if: github.ref == 'refs/heads/main'
         shell: powershell
         run: .\tests\Registration.ps1
       - name: Build Windows package
@@ -44,31 +63,54 @@ jobs:
         run: .\tools\Build.ps1
 
   release:
-    name: Publish tagged version
+    name: 发布 ${{ needs.check.outputs.tag }}
     needs: check
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main' && needs.check.outputs.tag != ''
+    concurrency: release-${{ needs.check.outputs.tag }}
     runs-on: windows-latest
     timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ needs.check.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Build both Windows input processors
-        shell: pwsh
-        run: .\tools\Native.ps1 -Fetch
-      - name: Check tag and package
-        shell: powershell
-        run: .\tools\Build.ps1 -Tag $env:GITHUB_REF_NAME
-      - name: Publish ZIP and SHA-256
+      - name: 检查标签和已有发布，防止重复上传
+        id: publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = $env:GITHUB_REF_NAME
+          $tag = $env:RELEASE_TAG
+          $commit = git rev-parse --verify "refs/tags/$tag^{commit}"
+          if ($LASTEXITCODE -or $commit -cne $env:GITHUB_SHA) { throw '标签与已测试提交不一致' }
+          $published = @(gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name')
+          if ($LASTEXITCODE) { throw '无法核对已发布的版本' }
+          if ($published -ccontains $tag) {
+            "$tag 已存在，保留原发布和附件。" >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            'create=true' >> $env:GITHUB_OUTPUT
+          }
+      - name: Build both Windows input processors
+        if: steps.publish.outputs.create == 'true'
+        shell: pwsh
+        run: .\tools\Native.ps1 -Fetch
+      - name: Check tag and package
+        if: steps.publish.outputs.create == 'true'
+        shell: powershell
+        run: .\tools\Build.ps1 -Tag $env:RELEASE_TAG
+      - name: Publish ZIP and SHA-256
+        if: steps.publish.outputs.create == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:RELEASE_TAG
           $zip = "dist/chumo-pinyin-$tag.zip"
-          $changes = Get-Content CHANGELOG.md -Raw -Encoding utf8
-          $notes = ($changes -split '(?m)^## ')[1].Trim()
-          gh release create $tag $zip "$zip.sha256" --verify-tag --title "初墨拼音 $tag" --notes $notes
+          $notes = .\tools\ReleaseNotes.ps1 -Tag $tag -Repository $env:GITHUB_REPOSITORY
+          $notes.Body | Set-Content -LiteralPath dist/release.md -Encoding utf8NoBOM
+          gh release create $tag $zip "$zip.sha256" --verify-tag --title $notes.Title --notes-file dist/release.md
           if ($LASTEXITCODE) { throw 'Release failed' }

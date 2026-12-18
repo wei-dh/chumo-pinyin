@@ -1,6 +1,6 @@
 # 初墨拼音
 
-[![Windows 测试](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml) · [下载最新版本](https://github.com/wei-dh/chumo-pinyin/releases/latest) · [更新日志](CHANGELOG.md)
+[![Windows 测试](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/wei-dh/chumo-pinyin/actions/workflows/windows.yml) · [下载最新版本](https://github.com/wei-dh/chumo-pinyin/releases/latest) · [各版本更新与下载](https://github.com/wei-dh/chumo-pinyin/releases) · [更新日志与历史修复](CHANGELOG.md)
 
 初墨是 Windows 简体中文全拼输入法，使用 Rime 引擎和朙月拼音词库。试打和独立版 Windows 输入服务都用 [同一扇候选窗](tools/Bar.xaml) 和 [同一套选词逻辑](tools/Preview.cs)。拼音在正文光标处按音节显示，例如 `ni'hao`。按空格，拼音变为「你好」，候选栏左端出现星芒，提示可以接着选联想词。
 
@@ -170,15 +170,28 @@ patch:
 
 测试会在 `.local` 创建隔离目录，检查词表、备份、引擎选词、WPF 键盘路由和安装目录自检。32 位与 64 位文档测试使用 Windows TSF 和内存文本框，由测试程序调用按键接口，不改本机注册。测试会比对八种画面，验证联想翻页、纠错和拆词粘贴，并在同一文档里切换服务目录，验证未登记的服务被拒绝、新词库和联想生效。本机测试只使用合成剪贴板样例。GitHub 托管的临时 Windows 机器还会测试系统剪贴板、系统注册、两种位数的实际服务校验、升级和注销。打包结果与 SHA-256 文件位于 `dist`。自动测试使用官方小狼毫 0.17.4，校验安装程序摘要后只解包测试所需的文件。
 
-日常修改提交到 `main` 或通过拉取请求合并。每次推送都会触发 [Windows 检查](.github/workflows/windows.yml)。发布前同步修改 `VERSION`、方案和词表中的版本号，并在 `CHANGELOG.md` 顶部写本次更新。提交并推送后，在通过测试的提交上打标签。
+### 记录更新和发布版本
+
+日常提交用一行概括实际变化，正文写明影响、使用方法和验证结果。仓库维护记录放在 [更新日志](CHANGELOG.md) 的正式版本之前，不为文档或工作流改动重新发行安装包。
+
+发布前同步修改 `VERSION`、方案和词表的版本号。在日志最前面的正式版本前增加一节，按版本从新到旧排列。标题格式为 `## v主版本.次版本.修订号 · 年-月-日 · 具体变化`。正文用 `- ` 列出具体变化、操作示例和升级注意事项。检查脚本会拦截缺失、重复、没有标题摘要或没有具体条目的版本。
+
+在 `main` 上测试完成并暂存本次文件后，按下面的方式提交。标题和正文自动来自本次版本记录，主分支和标签一起推送。
 
 ```powershell
 $tag = 'v' + (Get-Content -LiteralPath VERSION -Raw).Trim()
-git tag -a $tag -m "初墨拼音 $tag"
-git push origin $tag
+.\tests\ReleaseNotes.ps1
+$notes = .\tools\ReleaseNotes.ps1 -Tag $tag
+git commit -m $notes.Title -m $notes.Body
+if ($LASTEXITCODE) { throw '提交失败' }
+git tag -a $tag -m $notes.Title -m $notes.Body
+if ($LASTEXITCODE) { throw '创建标签失败' }
+git push --atomic origin main "refs/tags/$tag"
 ```
 
-`v` 开头的标签通过测试和版本号校验后，GitHub Actions 会创建 Release 并附上 ZIP 和校验文件。
+[Windows 检查](.github/workflows/windows.yml) 在推送 `main`、提交拉取请求或手动运行时触发。单独推送标签不会启动第二次检查。只有 `main` 当前提交带有与 `VERSION` 对应的标签且测试全部通过时，才创建 Release，附上本版说明、ZIP 和 SHA-256 文件。重复运行会保留已有发布。
+
+如果已经先推送了主分支，再补推相同提交的标签，可在 GitHub 的 Actions → Windows 中选择 `main` 手动运行一次。先确认 `main` 仍指向该标签对应的提交。
 
 ## 依赖与致谢
 
