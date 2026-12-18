@@ -36,7 +36,7 @@ $contexts = @{}
 $total = 0
 foreach ($line in ($Matches[1].Trim() -split '\r?\n')) {
     $terms = $line.Trim() -split '\s+'
-    if ($terms.Count -lt 2 -or $terms.Count -gt 16 -or $terms[0].Length -gt 6 -or
+    if ($terms.Count -lt 2 -or $terms.Count -gt 31 -or $terms[0].Length -gt 6 -or
         $contexts.ContainsKey($terms[0]) -or ($terms | Sort-Object -Unique).Count -ne $terms.Count) {
         throw "联想表含重复、超长或无效条目 $line"
     }

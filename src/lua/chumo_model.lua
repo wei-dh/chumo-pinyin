@@ -4,7 +4,7 @@ local phrases = require("chumo_phrases")
 local traditional = Opencc("s2t.json")
 local simplified = Opencc("t2s.json")
 local essay
-local limit = 15
+local limit = 30
 
 local function han(text)
     if text == "" then return false end
@@ -64,7 +64,7 @@ end
 local particles = { ["吗"]=true, ["呢"]=true, ["吧"]=true, ["啦"]=true,
     ["呀"]=true, ["啊"]=true, ["哦"]=true, ["嘛"]=true, ["哇"]=true }
 
-local function predict(text, previous, config, use_simplified)
+local function predict(text, previous, config, use_simplified, learned)
     if not han(text) then return end
     local word = simplified:convert(text)
     local context = (previous or "") .. word
@@ -79,13 +79,18 @@ local function predict(text, previous, config, use_simplified)
         end
     end
 
+    -- 手动指定的顺序优先，其次是用户反复选中的接续词。没有内置搭配时也能联想。
+    for item in (config:get_string("chumo_next/" .. context) or ""):gmatch("%S+") do offer(item) end
+    for item in (learned or ""):gmatch("%S+") do offer(item) end
     -- 优先匹配最长上下文，例如“我想去”，再回退到“想去”和“去”。
     -- 不把任意长句的最后一个汉字单独当作已经输入的词。
     local shortest = utf8.len(word) == 1 and 1 or 2
     for length = utf8.len(context), shortest, -1 do
         local stem = context:sub(utf8.offset(context, -length))
-        local preferred = config:get_string("chumo_next/" .. stem)
-        for item in (preferred or ""):gmatch("%S+") do offer(item) end
+        if stem ~= context then
+            local preferred = config:get_string("chumo_next/" .. stem)
+            for item in (preferred or ""):gmatch("%S+") do offer(item) end
+        end
         for item in (phrases[stem] or ""):gmatch("%S+") do offer(item) end
         if #words < limit and not particles[stem] then by_frequency(stem, offer) end
         if #words >= limit then break end

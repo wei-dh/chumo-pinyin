@@ -126,6 +126,7 @@ internal sealed partial class Preview
         editor.TextChanged += delegate {
             copy.Content = "复制";
             guide.Visibility = editor.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (!inserting) personal.BreakChain();
             if (!inserting && State != 0)
             {
                 // A separate document edit owns the top of the undo stack.
@@ -155,14 +156,14 @@ internal sealed partial class Preview
         if (key == Key.LeftShift || key == Key.RightShift || key == Key.LeftCtrl || key == Key.RightCtrl) return false;
         if (mods != ModifierKeys.None || Keyboard.IsKeyToggled(Key.CapsLock))
         {
-            if (State != 0) Reset();
+            Reset();
             return false;
         }
         if (key >= Key.A && key <= Key.Z) return Feed('a' + (key - Key.A));
         if (key == Key.OemComma) return Feed(',');
         if (key == Key.OemPeriod) return Feed('.');
         if (key == Key.OemSemicolon) return Feed(';');
-        if (State == 0) return false;
+        if (State == 0) { personal.BreakChain(); return false; }
         if (key >= Key.D1 && key <= Key.D5) return Feed('1' + (key - Key.D1));
         if (key >= Key.NumPad1 && key <= Key.NumPad5) return Feed('1' + (key - Key.NumPad1));
         if (key == Key.OemQuotes) return Feed('\'');

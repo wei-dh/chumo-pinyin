@@ -1,5 +1,6 @@
 -- 只有汉字上屏才启动联想。用零长度候选段，不向应用插入触发字符。
 local predict = require("chumo_model")
+local phrases = require("chumo_phrases")
 local processor = {}
 local option = "chumo_prediction"
 local tag = "chumo_next"
@@ -43,7 +44,7 @@ local function toolbar(input, env)
     -- 简繁转换后，基础词和扩展词可能相同。跨页去重后再计数，
     -- 保留文字相同但消耗拼音长度不同的分段选择。
     local n, seen = 0, {}
-    for cand in input:iter() do
+    local function emit(cand)
         local id = cand.text .. ":" .. cand._end
         if not seen[id] then
             seen[id] = true
@@ -53,6 +54,29 @@ local function toolbar(input, env)
                 yield(Candidate(gear, 0, length, "", "⚙"))
             end
         end
+    end
+    -- 学过的整词按完整拼音匹配，优先保留私人短语和原生首选的分词信息。
+    local personal = ""
+    if seg and seg.start == 0 and seg._end == length and length > 0
+        and ctx.caret_pos == length and ctx:get_option("zh_simp") then
+        personal = ctx:get_property("chumo_freq/" .. ctx.input:gsub("'", ""))
+    end
+    for cand in input:iter() do
+        if personal ~= "" then
+            local kind = cand:get_genuine().type
+            if kind == "table" or kind == "user_table" then emit(cand) end
+            for word in personal:gmatch("%S+") do
+                if word == cand.text and cand._end == length then
+                    emit(cand)
+                else
+                    local learned = Candidate("chumo_learned", 0, length, word, "")
+                    if cand._end == length then learned.preedit = cand.preedit end
+                    emit(learned)
+                end
+            end
+            personal = ""
+        end
+        emit(cand)
     end
 end
 
@@ -87,11 +111,20 @@ function processor.init(env)
             env.action = c.composition:back().selected_index + 1
             return
         end
-        if not enabled(c) then return end
-        if not candidate or candidate.type == "chumo" then return end
+        local kind = candidate and candidate:get_genuine().type or ""
+        local text = c:get_commit_text()
+        -- 整词上屏也能学习接续，例如反复输入“项目周报”后从“项目”推荐“周报”。
+        if kind ~= "prediction" and #text <= 24 then
+            for i = utf8.len(text) - 1, 2, -1 do
+                local stem = text:sub(1, utf8.offset(text, i + 1) - 1)
+                if phrases[stem] then kind = kind .. "/" .. stem; break end
+            end
+        end
+        c:set_property("chumo_source", kind)
+        if not enabled(c) or not candidate or candidate.type == "chumo" then return end
         local previous = marked(c, tag) and env.prefix or ""
-        local words, prefix = predict(c:get_commit_text(), previous,
-            env.engine.schema.config, c:get_option("zh_simp"))
+        local words, prefix = predict(text, previous, env.engine.schema.config,
+            c:get_option("zh_simp"), c:get_property("chumo_freq/" .. text))
         if words then
             env.prefix = prefix
             env.pending = table.concat(words, "\t")

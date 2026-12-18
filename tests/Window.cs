@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -278,6 +279,94 @@ internal sealed partial class Preview
         System.Windows.Threading.Dispatcher.PushFrame(frame);
     }
 
+    void CheckLearning(string folder)
+    {
+        Reset();
+        editor.Clear();
+        Require(personal.Clear(), "初始化隔离学习文件");
+        Action<string> type = keys => { foreach (char c in keys) Require(Feed(c), "学习测试按键"); };
+        for (int i = 0; i < 3; ++i)
+        {
+            type("chumo");
+            Require(WordAt(0).Text == "触摸", "不足三次不应改变首选");
+            type("4zhoubao ");
+            Require(editor.Text.EndsWith("初墨周报"), "两次选词上屏");
+            Reset();
+        }
+        type("chumo");
+        Require(WordAt(0).Text == "初墨" && ime.Candidates().Count(x => x == "初墨") == 1, "常用词前移去重");
+        type(" ");
+        Require(WordAt(0).Text == "周报" && showingNext, "分开输入应学会接续");
+        Reset();
+        type("chumozhoubao");
+        Require(WordAt(0).Text == "初墨周报", "连续选择的词应加入全拼词库");
+        type(" ");
+        Require(editor.Text.EndsWith("初墨周报"), "学习词无法上屏");
+        Reset();
+        for (int i = 0; i < 3; ++i) { type("xiangmuzhoubao "); Reset(); }
+        type("xiangmu ");
+        Require(WordAt(0).Text == "周报", "整词学习未生成接续");
+        Reset();
+        for (int i = 0; i < 3; ++i) { type("nihao 3"); Reset(); }
+        type("nihao ");
+        Require(WordAt(0).Text == "世界", "反复选择联想词应前移");
+        Reset();
+        personal.Flush();
+        Require(!personal.SaveError && !File.ReadAllText(Path.Combine(folder, "frequent.bin")).Contains("周报"),
+            "学习数据必须由当前账户保护");
+        type("chumo");
+        ShowPanel(true);
+        learning.IsChecked = false;
+        learning.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(WordAt(0).Text == "触摸", "暂停时应立即停用个性化词库");
+        ShowPanel(false);
+        Reset();
+        ReadSettings();
+        Require(learning.IsChecked == false, "暂停学习未保存");
+        for (int i = 0; i < 3; ++i) { type("xiangmu jihua "); Reset(); }
+        ShowPanel(true);
+        learning.IsChecked = true;
+        learning.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ShowPanel(false);
+        type("xiangmu ");
+        Require(WordAt(0).Text == "周报", "重新加载学习记录");
+        Reset();
+        ShowPanel(true);
+        ClickControl("ClearLearning");
+        Require(personal.Words > 0, "第一次点击不应清空");
+        ClickControl("ClearLearning");
+        Require(personal.Words == 0 && personal.Pairs == 0, "确认清空失败");
+        ShowPanel(false);
+        for (int i = 0; i < 3; ++i) { type("chumo4"); Reset(); type("zhoubao "); Reset(); }
+        type("chumo ");
+        Require(WordAt(0).Text == "拼音", "清空后或切换窗口不应串联");
+        Reset();
+        Require(personal.Clear(), "还原隔离词库");
+        var peer = new PersonalLexicon(ime, folder);
+        peer.Configure(true);
+        personal.Select("xiangmu", "项目", "phrase");
+        personal.Select("xiangmu", "项目", "phrase");
+        peer.Select("xiangmu", "项目", "phrase");
+        personal.Flush();
+        peer.Flush();
+        Require(!peer.SaveError && peer.Words == 1, "试打与系统版应合并增量");
+        peer.Select("xiangmu", "项目", "phrase");
+        Require(personal.Clear(), "共享学习文件清空失败");
+        peer.Flush();
+        Require(peer.Words == 0 && peer.Pairs == 0, "较早会话不应恢复已清空的记录");
+        for (int i = 0; i < 3; i++)
+        {
+            personal.Select("nihao", "你好", "chumo_correction");
+            personal.Select("vcs", "私人短语", "user_table");
+            personal.Select("csdy", "私人短语", "user_table");
+            personal.Select("abc", "abc", "phrase");
+            personal.Select("vsd", "收到", "chumo");
+        }
+        Require(personal.Words == 0 && personal.Pairs == 0, "指令、纠错和私人短语不应进入个人词库");
+        editor.Clear();
+        Console.WriteLine("Personal dictionary, word pairs, compounds, persistence, pause and reset passed.");
+    }
+
     void Check(string path)
     {
         CreateEditor();
@@ -296,10 +385,10 @@ internal sealed partial class Preview
         var folder = Path.GetDirectoryName(path);
         Require(State == 0 && editor.Text == "" && words.Children.Count == 0, "不应预填联想");
         string initialSettings = Settings();
-        Require(initialSettings == "48,1,2,0,5,1,1,1", "默认外观及联想、纠错开关");
+        Require(initialSettings == "48,1,2,0,5,1,1,1,1", "默认外观及联想、纠错、学习开关");
         File.WriteAllText(settingsFile, "35,1,2,0,5,1,1");
         ReadSettings();
-        Require(trans.Value == 35 && ime.CorrectionEnabled, "旧配置应保留原设置并开启纠错");
+        Require(trans.Value == 35 && ime.CorrectionEnabled && learning.IsChecked == true, "旧配置保留设置并开启学习");
         File.WriteAllText(settingsFile, initialSettings);
         ReadSettings();
         TypeCode("kshi");
@@ -339,11 +428,11 @@ internal sealed partial class Preview
         next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Require(WordAt(0).Text == "请问" && prev.IsEnabled && next.IsEnabled && editor.Text == "你好", "联想鼠标翻页");
         Snapshot(Path.Combine(folder, "next.png"));
+        for (int i = 0; i < 4; ++i) Press(Key.PageDown);
+        Require(prev.IsEnabled && !next.IsEnabled && next.IsVisible && ime.Page == 5, "联想末页按钮状态");
         Press(Key.PageDown);
-        Require(prev.IsEnabled && !next.IsEnabled && next.IsVisible && ime.Page == 2, "联想末页按钮状态");
-        Press(Key.PageDown);
-        Require(ime.Page == 2 && editor.Text == "你好", "联想翻页越界");
-        Press(Key.PageUp);
+        Require(ime.Page == 5 && editor.Text == "你好", "联想翻页越界");
+        for (int i = 0; i < 4; ++i) Press(Key.PageUp);
         Press(Key.OemMinus);
         Require(ime.Page == 0 && WordAt(0).Text == "呀", "联想回到首页");
         gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -462,6 +551,9 @@ internal sealed partial class Preview
         Snapshot(Path.Combine(folder, "large.png"));
         Press(Key.Escape);
         CheckClips();
+        File.WriteAllText(settingsFile, initialSettings);
+        ReadSettings();
+        CheckLearning(Path.GetDirectoryName(settingsFile));
         window.Close();
         editorWindow.Close();
         // Run the service comparison with the same preferences as the editor snapshots.

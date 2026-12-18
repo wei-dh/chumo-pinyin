@@ -38,6 +38,7 @@ internal sealed partial class Preview
 
     void SetClipTab(bool active)
     {
+        LearningStatus();
         foreach (string name in new[] { "General", "Clip" })
         {
             bool selected = (name == "Clip") == active;

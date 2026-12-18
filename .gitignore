@@ -22,6 +22,7 @@ sync/
 *.bak
 *.log
 *.bin
+frequent.bin.*
 chumo_private*
 custom_phrase*.txt
 *.local.*

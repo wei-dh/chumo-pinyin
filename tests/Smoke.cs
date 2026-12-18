@@ -63,9 +63,15 @@ internal static class Smoke
         var second = ime.Candidates();
         Check(ime.Page == 1 && second.First() == "请问" && ime.MorePages, "second prediction page");
         Check(ime.Key(0xff56) == "", "prediction Next key");
-        var last = ime.Candidates();
-        Check(ime.Page == 2 && !ime.MorePages && menu.Concat(second).Concat(last).Distinct().Count() == 15,
-            "prediction end / duplicates");
+        var all = menu.Concat(second).Concat(ime.Candidates()).ToList();
+        for (int page = 3; page <= 5; ++page)
+        {
+            Check(ime.MorePages && ime.Key('=') == "", "extended predictions");
+            all.AddRange(ime.Candidates());
+            Check(ime.Page == page, "prediction page index");
+        }
+        Check(!ime.MorePages && all.Distinct().Count() == 30, "prediction end / duplicates");
+        for (int page = 5; page > 2; --page) Check(ime.Key('-') == "", "back through extended pages");
         Check(ime.Key(0xff55) == "" && ime.Candidates().SequenceEqual(second), "prediction page up");
         Check(ime.Key('-') == "" && ime.Candidates().SequenceEqual(menu), "prediction first again");
         Check(ime.Key('3') == "世界", "append suggestion only");
@@ -74,8 +80,9 @@ internal static class Smoke
             "second page selection");
         Check(ime.Candidates().First() == "一下", "continue after paging");
         Type(ime, "jiantieban");
-        Check(ime.Key(' ') == "剪贴板" && ime.Key('=') == "" &&
-            ime.Candidates().SequenceEqual(new[] { "里", "粘贴" }) && !ime.MorePages, "short final page");
+        Check(ime.Key(' ') == "剪贴板", "clipboard predictions");
+        for (int n = 0; n < 4; ++n) Check(ime.Key('=') == "", "clipboard page");
+        Check(ime.Candidates().SequenceEqual(new[] { "界面" }) && !ime.MorePages, "short final page");
         Check(ime.Key('5') == "" && !ime.Handled && !ime.Candidates().Any(),
             "empty slot must not select a word from another page");
 

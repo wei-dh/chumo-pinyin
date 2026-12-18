@@ -224,6 +224,9 @@
             </StackPanel>
           </Grid>
           <Grid x:Name="GeneralPane" Margin="0,16,0,4">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
               <ColumnDefinition/><ColumnDefinition Width="45"/><ColumnDefinition/>
             </Grid.ColumnDefinitions>
@@ -257,6 +260,20 @@
                 </StackPanel>
               </Grid>
             </StackPanel>
+            <Border Grid.Row="1" Grid.ColumnSpan="3" BorderThickness="0,1,0,0"
+                    BorderBrush="{DynamicResource Rule}" Margin="0,10,0,0" Padding="0,10,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <CheckBox x:Name="Learning" Content="常用词学习" Width="134" Height="32"
+                          ToolTip="同一个词或搭配选中 3 次后优先推荐。学习数据仅保存在本机。"/>
+                <TextBlock x:Name="LearningStatus" Grid.Column="1" Margin="18,0,8,0"
+                           Foreground="{DynamicResource Dim}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button x:Name="ClearLearning" Grid.Column="2" Content="清空学习"
+                        Style="{StaticResource ClipAction}" ToolTip="只清空初墨学习的词和联想，保留私人短语和 Rime 词库"/>
+              </Grid>
+            </Border>
           </Grid>
           <StackPanel x:Name="ClipPane" Visibility="Collapsed">
             <Grid>

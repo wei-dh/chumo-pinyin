@@ -23,7 +23,9 @@ internal sealed partial class Preview
     readonly FrameworkElement nextMark;
     readonly Button prev, next;
     readonly Popup floating;
-    readonly CheckBox prediction, correction, numbers;
+    readonly CheckBox prediction, correction, numbers, learning;
+    readonly PersonalLexicon personal;
+    bool confirmClear;
     readonly ComboBox theme, frost, typeface, fontPx;
     readonly Slider trans;
     readonly Button gear;
@@ -67,6 +69,8 @@ internal sealed partial class Preview
         next.Click += delegate { SendKey('='); };
         prediction = Get<CheckBox>("Prediction");
         correction = Get<CheckBox>("Correction");
+        learning = Get<CheckBox>("Learning");
+        personal = new PersonalLexicon(ime, Path.GetDirectoryName(file));
         numbers = Get<CheckBox>("Numbers");
         gear = Get<Button>("Gear");
         trans = Get<Slider>("Trans");
@@ -80,8 +84,26 @@ internal sealed partial class Preview
         InitClipboardPanel();
         gear.Click += delegate { ShowPanel(!Open); };
         prediction.Click += delegate {
+            personal.BreakChain();
             ime.PredictionEnabled = prediction.IsChecked == true;
             ShowWords();
+        };
+        learning.Click += delegate {
+            personal.Configure(learning.IsChecked == true);
+            RefreshLearning();
+            WriteSettings();
+        };
+        Get<Button>("ClearLearning").Click += delegate {
+            if (!confirmClear)
+            {
+                confirmClear = true;
+                Get<Button>("ClearLearning").Content = "确认清空";
+                Get<TextBlock>("LearningStatus").Text = "再点一次清空已学词和联想";
+                return;
+            }
+            bool cleared = personal.Clear();
+            RefreshLearning();
+            Get<TextBlock>("LearningStatus").Text = cleared ? "学习记录已清空" : "清空失败，请重试";
         };
         correction.Click += delegate {
             ime.CorrectionEnabled = correction.IsChecked == true;
@@ -99,24 +121,42 @@ internal sealed partial class Preview
             if (loaded) DesktopGlass.KeepVisible(window);
         };
         window.IsVisibleChanged += delegate { if (!window.IsVisible) floating.IsOpen = false; };
-        window.Closed += delegate { WriteSettings(); };
+        window.Closed += delegate { WriteSettings(); personal.Flush(); };
         Look();
         ShowWords();
     }
 
     bool Open { get { return panel.Visibility == Visibility.Visible; } }
 
+    void LearningStatus()
+    {
+        confirmClear = false;
+        Get<Button>("ClearLearning").Content = "清空学习";
+        Get<TextBlock>("LearningStatus").Text = personal.SaveError ? "学习文件读写失败，请稍后重试" :
+            learning.IsChecked != true ? "已暂停学习和个性化推荐" :
+            personal.Words + personal.Pairs == 0 ? "本机学习，选满 3 次优先推荐" :
+            String.Format("已学 {0} 个词 · {1} 组联想", personal.Words, personal.Pairs);
+    }
+
+    void RefreshLearning()
+    {
+        LearningStatus();
+        // Drop previously rendered learned choices without changing the document.
+        SetCode(code);
+        if (refresh != null) refresh();
+    }
+
     void ReadSettings()
     {
         // Match the approved dark preview for new users. Saved choices still win.
-        int[] values = { 48, 1, 2, 0, 5, 1, 1, 1 };
-        int[] max = { 68, 2, 2, 3, 12, 1, 1, 1 };
+        int[] values = { 48, 1, 2, 0, 5, 1, 1, 1, 1 };
+        int[] max = { 68, 2, 2, 3, 12, 1, 1, 1, 1 };
         try
         {
             if (File.Exists(settingsFile))
             {
                 string[] parts = File.ReadAllText(settingsFile).Trim().Split(',');
-                if (parts.Length == 7 || parts.Length == values.Length)
+                if (parts.Length >= 7 && parts.Length <= values.Length)
                     for (int i = 0; i < parts.Length; ++i)
                     {
                         int n;
@@ -136,13 +176,15 @@ internal sealed partial class Preview
         if (ime.PredictionEnabled != (values[6] == 1)) ime.PredictionEnabled = values[6] == 1;
         correction.IsChecked = values[7] == 1;
         if (ime.CorrectionEnabled != (values[7] == 1)) ime.CorrectionEnabled = values[7] == 1;
+        learning.IsChecked = values[8] == 1;
+        personal.Configure(values[8] == 1);
     }
 
     string Settings()
     {
         return String.Join(",", new int[] { (int)trans.Value, frost.SelectedIndex, theme.SelectedIndex,
             typeface.SelectedIndex, fontPx.SelectedIndex, numbers.IsChecked == true ? 1 : 0,
-            ime.PredictionEnabled ? 1 : 0, ime.CorrectionEnabled ? 1 : 0 });
+            ime.PredictionEnabled ? 1 : 0, ime.CorrectionEnabled ? 1 : 0, learning.IsChecked == true ? 1 : 0 });
     }
 
     void WriteSettings()
@@ -182,6 +224,7 @@ internal sealed partial class Preview
 
     void ShowPanel(bool open)
     {
+        if (open) LearningStatus();
         panel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         gear.Background = open ? (Brush)window.Resources["Wash"] : Brushes.Transparent;
         if (!open) { LeaveClipboard(); WriteSettings(); }
@@ -305,6 +348,7 @@ internal sealed partial class Preview
 
     void Reset()
     {
+        personal.BreakChain();
         if (Open) ShowPanel(false);
         SetCode("");
         if (editor != null) UpdateReading();
@@ -315,7 +359,7 @@ internal sealed partial class Preview
     // Ordinary editing, including Ctrl+C/V and selection, stays with the target.
     bool Feed(int key)
     {
-        if (key == PasteCommand) return CommitClipboard();
+        if (key == PasteCommand) { personal.BreakChain(); return CommitClipboard(); }
         pendingPaste = null;
         if (key == Options) { ShowPanel(!Open); return true; }
         if (Open) { ShowPanel(false); if (key == 27) return true; }
@@ -331,16 +375,19 @@ internal sealed partial class Preview
         }
         else if (key == 27 || (key == 8 && showingNext) || (key == 13 && showingNext))
         {
+            personal.BreakChain();
             handled = State != 0 && key != 13;
             ime.Clear();
             code = "";
         }
         else if (key == 8 && code.Length != 0)
         {
+            if (code.Length == 1) personal.BreakChain();
             SetCode(code.Substring(0, code.Length - 1));
         }
         else if (key == 13 && code.Length != 0)
         {
+            personal.BreakChain();
             result = code;
             ime.Clear();
         }
@@ -348,6 +395,7 @@ internal sealed partial class Preview
         {
             result = ime.Key(pageStart + (key == ' ' ? '1' : key));
             handled = ime.Handled;
+            if (result.Length != 0 && handled) personal.Select(code, result, ime.Source());
         }
         else if (code.Length > 0 && key >= '1' && key <= '5') return true;
         else if ((key == '=' || key == '-') && (code.Length > 0 || showingNext))
@@ -366,9 +414,11 @@ internal sealed partial class Preview
             if (code.Length > 0)
             {
                 result = words.Children.Count == 0 ? code : ime.Key('1' + pageStart);
+                if (words.Children.Count != 0 && result.Length > 0) personal.Select(code, result, ime.Source());
                 if (result.Length == 0) result = code;
                 ime.Clear();
             }
+            personal.BreakChain();
             string punctuation = ime.Key(key);
             if (punctuation.Length == 0) { ime.Clear(); punctuation = ((char)key).ToString(); }
             result += punctuation;
@@ -426,7 +476,11 @@ internal sealed partial class Preview
             using (var engine = new Engine(args[0], args[1]))
             {
 #if VERIFY
-                var bar = new Preview(engine, Path.Combine(args[1], "appearance.txt"));
+                // Test clients share the Rime files, but each one starts with a fresh learning file.
+                string prefs = args[1];
+                if (args[2] == "--bridge-test")
+                    prefs = Directory.CreateDirectory(Path.Combine(prefs, Guid.NewGuid().ToString("N"))).FullName;
+                var bar = new Preview(engine, Path.Combine(prefs, "appearance.txt"));
                 if (args[2] == "--bridge-test") { bar.Serve(application, true); return 0; }
                 bar.Check(args[2]);
 #else

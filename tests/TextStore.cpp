@@ -194,6 +194,15 @@ int main(int argc, char **argv) {
     CHECK(type("\x22") && type("1") && store.text == original + L"今天去图书馆你好请问");
     CHECK(type("ZOHNGGUO ") && store.text == original + L"今天去图书馆你好请问中国");
     keys->OnSetFocus(FALSE);
+    for (int i = 0; i < 3; ++i) {
+        CHECK(type("CHUMO4ZHOUBAO "));
+        keys->OnSetFocus(FALSE);
+    }
+    const auto learned = store.text;
+    CHECK(type("CHUMO  ") && store.text == learned + L"初墨周报");
+    keys->OnSetFocus(FALSE);
+    CHECK(type("CHUMOZHOUBAO ") && store.text == learned + L"初墨周报初墨周报");
+    keys->OnSetFocus(FALSE);
     CHECK(!PeekMessageW(&click, nullptr, chumo::clickMessage, chumo::clickMessage, PM_REMOVE));
     if (argc == 3 && !strcmp(argv[1], "upgrade")) {
         // Keep the same apartment, input processor, document and focus. Only

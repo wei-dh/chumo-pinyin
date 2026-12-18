@@ -45,6 +45,8 @@ internal sealed class Engine : IDisposable
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeSelectSchema(UIntPtr id, string name);
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeGetOption(UIntPtr id, string option);
     [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeSetOption(UIntPtr id, string option, int value);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeSetProperty(UIntPtr id, byte[] name, byte[] value);
+    [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeGetProperty(UIntPtr id, string name, [Out] byte[] value, UIntPtr size);
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeProcessKey(UIntPtr id, int code, int mask);
     [DllImport("rime.dll", CallingConvention=C)] private static extern int RimeSelectCandidateOnCurrentPage(UIntPtr id, UIntPtr index);
     [DllImport("rime.dll", CallingConvention=C)] private static extern void RimeClearComposition(UIntPtr id);
@@ -109,6 +111,19 @@ internal sealed class Engine : IDisposable
     {
         get { return RimeGetOption(session, "chumo_correction") != 0; }
         set { RimeSetOption(session, "chumo_correction", value ? 1 : 0); }
+    }
+
+    public void SetFrequent(string key, string choices)
+    {
+        RimeSetProperty(session, Encoding.UTF8.GetBytes("chumo_freq/" + key + "\0"),
+            Encoding.UTF8.GetBytes(choices + "\0"));
+    }
+
+    public string Source()
+    {
+        var data = new byte[64];
+        if (RimeGetProperty(session, "chumo_source", data, (UIntPtr)data.Length) == 0) return "";
+        return Encoding.UTF8.GetString(data).TrimEnd('\0');
     }
 
     public bool Handled { get; private set; }

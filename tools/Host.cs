@@ -227,7 +227,8 @@ internal sealed partial class Preview
                 // Do not abandon an inline composition during a service update.
                 timer.Tick += delegate { if (bar.code.Length == 0 && quit.WaitOne(0)) app.Shutdown(); };
                 timer.Start();
-                bar.Serve(app, false);
+                try { bar.Serve(app, false); }
+                finally { bar.personal.Flush(); }
             }
         }
         return 0;

@@ -83,7 +83,8 @@ Copy-Item -LiteralPath (Join-Path $WeaselDir 'rime.dll') -Destination $runDir -F
 $sources = @((Join-Path $PSScriptRoot 'Engine.cs'), (Join-Path $ProjectRoot $entry))
 if ($Preview -or $CheckWindow -or $PrepareService) {
     $framework = Split-Path -Parent $compiler
-    foreach ($file in 'DesktopGlass.cs', 'Editor.cs', 'Host.cs', 'Clips.cs', 'ClipboardPanel.cs') { $sources += (Join-Path $PSScriptRoot $file) }
+    foreach ($file in 'DesktopGlass.cs', 'Editor.cs', 'Host.cs', 'Clips.cs', 'ClipboardPanel.cs', 'Learning.cs') { $sources += (Join-Path $PSScriptRoot $file) }
+    $sources += '/reference:System.Security.dll'
     foreach ($file in 'Bar.xaml', 'Editor.xaml') { $sources += '/resource:' + (Join-Path $PSScriptRoot $file) + ',' + $file }
     foreach ($dll in 'WPF\PresentationFramework', 'WPF\PresentationCore', 'WPF\WindowsBase', 'System.Xaml',
         'System.Runtime','System.Runtime.WindowsRuntime','System.Runtime.InteropServices.WindowsRuntime') {
