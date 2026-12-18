@@ -82,6 +82,7 @@ internal sealed partial class Preview
         ReadSettings();
         lastSaved = Settings();
         InitClipboardPanel();
+        Get<Button>("OpenLexicon").Click += delegate { OpenLexicon(); };
         gear.Click += delegate { ShowPanel(!Open); };
         prediction.Click += delegate {
             personal.BreakChain();
@@ -98,7 +99,7 @@ internal sealed partial class Preview
             {
                 confirmClear = true;
                 Get<Button>("ClearLearning").Content = "确认清空";
-                Get<TextBlock>("LearningStatus").Text = "再点一次清空已学词和联想";
+                Get<TextBlock>("LearningStatus").Text = "再点一次清空学习，保留手动词条";
                 return;
             }
             bool cleared = personal.Clear();
@@ -133,7 +134,7 @@ internal sealed partial class Preview
         confirmClear = false;
         Get<Button>("ClearLearning").Content = "清空学习";
         Get<TextBlock>("LearningStatus").Text = personal.SaveError ? "学习文件读写失败，请稍后重试" :
-            learning.IsChecked != true ? "已暂停学习和个性化推荐" :
+            learning.IsChecked != true ? "已暂停学习，手动词条仍可用" :
             personal.Words + personal.Pairs == 0 ? "本机学习，选满 3 次优先推荐" :
             String.Format("已学 {0} 个词 · {1} 组联想", personal.Words, personal.Pairs);
     }
@@ -203,11 +204,16 @@ internal sealed partial class Preview
 
     static Brush Paint(string value) { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(value)); }
 
-    void Look()
+    bool DarkTheme()
     {
-        bool dark = theme.SelectedIndex == 2 || (theme.SelectedIndex == 0 &&
+        return theme.SelectedIndex == 2 || (theme.SelectedIndex == 0 &&
             Object.Equals(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
                 "AppsUseLightTheme", 1), 0));
+    }
+
+    void Look()
+    {
+        bool dark = DarkTheme();
         window.Resources["Ink"] = Paint(dark ? "#FBFCFF" : "#11151C");
         window.Resources["Dim"] = Paint(dark ? "#DCE3F3" : "#3C4652");
         window.Resources["Rule"] = Paint(dark ? "#33FFFFFF" : "#29131B2D");
@@ -395,7 +401,7 @@ internal sealed partial class Preview
         {
             result = ime.Key(pageStart + (key == ' ' ? '1' : key));
             handled = ime.Handled;
-            if (result.Length != 0 && handled) personal.Select(code, result, ime.Source());
+            if (!editingLexicon && result.Length != 0 && handled) personal.Select(code, result, ime.Source());
         }
         else if (code.Length > 0 && key >= '1' && key <= '5') return true;
         else if ((key == '=' || key == '-') && (code.Length > 0 || showingNext))
@@ -414,7 +420,7 @@ internal sealed partial class Preview
             if (code.Length > 0)
             {
                 result = words.Children.Count == 0 ? code : ime.Key('1' + pageStart);
-                if (words.Children.Count != 0 && result.Length > 0) personal.Select(code, result, ime.Source());
+                if (!editingLexicon && words.Children.Count != 0 && result.Length > 0) personal.Select(code, result, ime.Source());
                 if (result.Length == 0) result = code;
                 ime.Clear();
             }
@@ -458,6 +464,8 @@ internal sealed partial class Preview
             var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             if (args.Length == 1 && args[0] == "--service") return RunService(application);
             if (args.Length == 1 && args[0] == "--stop") return StopService();
+            if (args.Length == 1 && (args[0] == "--lexicon" || args[0] == "--lexicon-dark"))
+                return LexiconWindow.Run(application, UserFolder(), args[0] == "--lexicon-dark");
             if (args.Length == 1 && args[0] == "--self-check")
             {
                 string home = AppDomain.CurrentDomain.BaseDirectory;
@@ -492,7 +500,7 @@ internal sealed partial class Preview
         }
         catch (Exception e)
         {
-            if (args.Length == 2 || (args.Length == 1 && args[0] == "--service"))
+            if (args.Length == 2 || (args.Length == 1 && (args[0] == "--service" || args[0].StartsWith("--lexicon"))))
                 MessageBox.Show(e.GetBaseException().Message, "初墨拼音");
             else Console.Error.WriteLine(e);
             return 1;

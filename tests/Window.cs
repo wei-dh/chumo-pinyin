@@ -392,6 +392,158 @@ internal sealed partial class Preview
         Console.WriteLine("Early disconnect and subsequent pipe request passed.");
     }
 
+    static Button RowAction(DependencyObject root, string tag)
+    {
+        var button = root as Button;
+        if (button != null && (string)button.Tag == tag) return button;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); ++i)
+        {
+            var found = RowAction(VisualTreeHelper.GetChild(root, i), tag);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    static void CaptureLexicon(Window view, string path)
+    {
+        view.UpdateLayout();
+        var root = (FrameworkElement)view.Content;
+        var image = new RenderTargetBitmap((int)root.ActualWidth * 2, (int)root.ActualHeight * 2,
+            192, 192, PixelFormats.Pbgra32);
+        image.Render(root);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(image));
+        using (Stream file = File.Create(path)) png.Save(file);
+    }
+
+    void CheckLexicon(string folder, string shots)
+    {
+        Require(Get<Button>("OpenLexicon") != null, "未找到个人词库入口");
+        Require(personal.Clear(), "测试个人词库初始化失败");
+        uint pid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+        using (var marker = new Mutex(false, @"Local\ChumoPinyin.Lexicon." + pid))
+        {
+            editingLexicon = LexiconWindow.IsManager(pid);
+            Require(editingLexicon, "未能识别个人词库窗口");
+            for (int i = 0; i < 3; ++i) { TypeCode("nihao"); Press(Key.Space); Reset(); }
+            Require(personal.Words == 0, "在词库内搜索不应增加初墨学习次数");
+            editingLexicon = false;
+        }
+        editor.Clear();
+        for (int i = 0; i < 5; ++i)
+        {
+            personal.BreakChain();
+            personal.Select("chumo", "初墨", "phrase");
+            personal.Select("zhoubao", "周报", "phrase");
+        }
+        for (int i = 0; i < 3; ++i)
+        {
+            personal.BreakChain();
+            personal.Select("xiangmu", "项目", "phrase");
+            personal.Select("jinzhan", "进展", "phrase");
+        }
+        personal.BreakChain();
+        personal.Select("yici", "一次", "phrase");
+        personal.Flush();
+        var client = new PersonalLexicon(null, folder);
+        Require(client.Reload() && client.Entries().Length == 8, "未达到门槛的选择不应显示");
+        Require(client.Save(null, false, "chumo", "初墨") != null && client.Save(null, true, "相同", "相同") != null &&
+            client.Save(null, false, "vcs", "指令") != null && client.Save(null, true, "项目", "12") != null &&
+            client.Save(null, false, "u", "无法匹配") != null && client.Save(null, false, "ia", "无效拼音") != null,
+            "无效或重复的词条未拦截");
+        Require(client.Save(null, false, "xing he", "星禾") == null, "保存手动常用词");
+        var view = new LexiconWindow(folder, true).View;
+        view.ShowActivated = view.ShowInTaskbar = false;
+        view.Opacity = 0;
+        view.WindowStartupLocation = WindowStartupLocation.Manual;
+        view.Left = -10000;
+        view.Show();
+        Action<Button> click = button => {
+            Require(button != null && button.IsEnabled, "词库按钮不可用");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.UpdateLayout();
+        };
+        Action<string> hit = name => click((Button)view.FindName(name));
+        var list = (ItemsControl)view.FindName("Rows");
+        var search = (TextBox)view.FindName("Search");
+        var first = (TextBox)view.FindName("First");
+        var second = (TextBox)view.FindName("Second");
+        var overlay = (Grid)view.FindName("Overlay");
+        Action<string> action = tag => { view.UpdateLayout(); click(RowAction(list, tag)); };
+        hit("Refresh");
+        Require(list.Items.Count == 7, "词库列表缺少学习词或手动词");
+        CaptureLexicon(view, Path.Combine(shots, "lexicon.png"));
+        hit("Add");
+        Require(!InputMethod.GetIsInputMethodEnabled(first) && InputMethod.GetIsInputMethodEnabled(second), "拼音和中文输入模式");
+        first.Text = "bad!"; second.Text = "星图";
+        hit("Save");
+        Require(overlay.IsVisible && ((TextBlock)view.FindName("Error")).Text.Length > 0, "非法拼音应提示并保留输入");
+        first.Text = "Xing'Tu"; second.Text = "星途";
+        hit("Save");
+        Require(!overlay.IsVisible && ((Button)view.FindName("Next")).IsEnabled, "添加词条后没有分页");
+        hit("Next");
+        Require(list.Items.Count == 1, "末页不正确");
+        search.Text = "星途";
+        action("Edit");
+        Require(first.Text == "xingtu" && second.Text == "星途", "没有加载原词条");
+        first.Text = "xinghe"; second.Text = "星禾";
+        hit("Save");
+        Require(overlay.IsVisible, "不应覆盖同名手动词");
+        first.Text = "xingchen"; second.Text = "星宸";
+        hit("Save");
+        hit("Pairs");
+        Require(list.Items.Count == 2, "未显示已学联想词");
+        hit("Add");
+        Require(InputMethod.GetIsInputMethodEnabled(first), "联想上文应能输入汉字");
+        first.Text = "星宸"; second.Text = "计划";
+        CaptureLexicon(view, Path.Combine(shots, "lexicon-add.png"));
+        hit("Save");
+        personal.Configure(false);
+        TypeCode("xingchen");
+        Require(WordAt(0).Text == "星宸", "暂停学习时仍应匹配手动拼音");
+        Press(Key.Space);
+        Require(WordAt(0).Text == "计划", "手动联想没有优先出现");
+        Reset();
+        personal.Configure(true);
+        search.Text = "周报";
+        action("Edit");
+        Require(first.Text == "初墨", "联想搜索未命中上文");
+        first.Text = "星宸"; second.Text = "日报";
+        hit("Save");
+        search.Text = "日报";
+        action("Delete");
+        hit("Cancel");
+        Require(list.Items.Count == 1, "取消删除修改了词库");
+        action("Delete");
+        hit("Save");
+        Require(list.Items.Count == 0, "删除联想失败");
+        hit("Terms");
+        personal.Configure(true);
+        personal.Select("chumo", "初墨", "phrase");
+        search.Text = "CHUMO";
+        action("Delete");
+        Require(((TextBlock)view.FindName("Summary")).Text.EndsWith("初墨"), "拼音搜索删除未命中");
+        hit("Save");
+        personal.Flush();
+        Require(!personal.Entries().Any(e => e.Id == "chumo\t初墨"), "旧进程恢复了已删除学习词");
+        search.Text = "星宸";
+        action("Delete");
+        hit("Save");
+        view.Close();
+        Require(client.Reload() && !client.Entries().Any(e => e.Text == "星宸" || e.Text == "星途" ||
+            e.Text == "日报" || e.Id == "初墨\t周报"), "修改或删除后仍有旧词条");
+        Require(personal.Clear() && personal.Entries().Length == 2 && personal.Entries().All(e => e.IsManual),
+            "清空学习不应误删手动词条");
+        var stale = personal.Entries()[0];
+        foreach (var entry in personal.Entries()) Require(client.Delete(entry) == null, "删除手动词条失败");
+        Require(personal.Delete(stale) != null && personal.Reload() && personal.Entries().Length == 0, "过期窗口重写了词库");
+        var light = new LexiconWindow(folder, false).View;
+        Require(((TextBlock)light.FindName("Empty")).Text.Length > 0, "浅色空状态");
+        light.Close();
+        editor.Clear();
+        Console.WriteLine("Personal lexicon UI, editing, deletion, search, persistence and live suggestions passed.");
+    }
+
     void Check(string path)
     {
         CheckEarlyDisconnect();
@@ -580,6 +732,7 @@ internal sealed partial class Preview
         File.WriteAllText(settingsFile, initialSettings);
         ReadSettings();
         CheckLearning(Path.GetDirectoryName(settingsFile));
+        CheckLexicon(Path.GetDirectoryName(settingsFile), folder);
         window.Close();
         editorWindow.Close();
         // Run the service comparison with the same preferences as the editor snapshots.

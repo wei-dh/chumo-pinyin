@@ -217,6 +217,18 @@
                 </Button>
                 <Border x:Name="ClipLine" VerticalAlignment="Bottom" Height="2" Background="{DynamicResource Accent}"/>
               </Grid>
+              <Button x:Name="OpenLexicon" Style="{StaticResource ClipAction}" Padding="3,5" FontSize="14"
+                      Margin="21,0,0,0" Foreground="{DynamicResource Dim}" AutomationProperties.Name="个人词库"
+                      ToolTip="在独立窗口管理常用词和联想词">
+                <StackPanel Orientation="Horizontal">
+                  <Path Stroke="{DynamicResource Dim}" StrokeThickness="1.35" VerticalAlignment="Center"
+                        StrokeLineJoin="Round" Margin="0,0,7,0"
+                        Data="M14,1 H4 A2,2 0 0 0 2,3 V14 A2,2 0 0 1 4,12 H14 Z M2,14 A2,2 0 0 0 4,16 H14 M6,5 H11"/>
+                  <TextBlock Text="个人词库"/>
+                  <Path Stroke="{DynamicResource Dim}" StrokeThickness="1.2" VerticalAlignment="Center"
+                        Margin="6,0,0,0" Data="M1,8 L8,1 M1,1 H8 V8"/>
+                </StackPanel>
+              </Button>
             </StackPanel>
             <StackPanel x:Name="ClipTools" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
               <TextBlock x:Name="ClipCount" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" FontSize="12"/>
@@ -271,7 +283,7 @@
                 <TextBlock x:Name="LearningStatus" Grid.Column="1" Margin="18,0,8,0"
                            Foreground="{DynamicResource Dim}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 <Button x:Name="ClearLearning" Grid.Column="2" Content="清空学习"
-                        Style="{StaticResource ClipAction}" ToolTip="只清空初墨学习的词和联想，保留私人短语和 Rime 词库"/>
+                        Style="{StaticResource ClipAction}" ToolTip="只清空自动学习记录，保留手动词条、私人短语和 Rime 词库"/>
               </Grid>
             </Border>
           </Grid>

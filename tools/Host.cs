@@ -21,7 +21,7 @@ internal sealed partial class Preview
     uint ownerProcess;
     Point anchor;
     int pending = -1;
-    bool testHost;
+    bool testHost, editingLexicon;
 
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
@@ -48,6 +48,7 @@ internal sealed partial class Preview
         pending = -1;
         owner = IntPtr.Zero;
         ownerProcess = 0;
+        editingLexicon = false;
         Reset();
     }
 
@@ -70,6 +71,7 @@ internal sealed partial class Preview
             Forget();
             owner = client;
             ownerProcess = pid;
+            editingLexicon = LexiconWindow.IsManager(pid);
             ReadSettings();
             lastSaved = Settings();
         }
